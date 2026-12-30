@@ -2,8 +2,8 @@
  "version": 1,
  "help": "To add a website, copy an 'auto' entry, give it a new id, name and url, and list its creator in creators.json. Optional: include / exclude (regular expressions on page addresses), sitemaps, delay (seconds between pages).",
  "schedule": "1st of each month",
- "lastRun": null,
- "lastOk": null,
+ "lastRun": "2026-12-30",
+ "lastOk": "2026-12-30",
  "sources": [
   {
    "id": "banhminseo",
@@ -13,9 +13,22 @@
    "mode": "auto",
    "note": "",
    "delay": 2,
-   "status": "not run yet",
-   "recipes": 2,
-   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/"
+   "status": "ok",
+   "recipes": 153,
+   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
+   "lastRun": "2026-12-30",
+   "found": 154,
+   "lastOk": "2026-12-30",
+   "remaining": 0,
+   "last": {
+    "added": 151,
+    "updated": 2,
+    "unchanged": 0,
+    "duplicates": 0,
+    "review": 137,
+    "noRecipe": 0,
+    "failed": 0
+   }
   },
   {
    "id": "mealprepmanual",
@@ -25,9 +38,23 @@
    "mode": "auto",
    "note": "Its robots.txt turns away named AI crawlers. This updater is a plain script reading public recipe data, which it allows.",
    "delay": 2,
-   "status": "not run yet",
-   "recipes": 0,
-   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/"
+   "status": "ok",
+   "recipes": 206,
+   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
+   "lastRun": "2026-12-30",
+   "found": 870,
+   "error": "https://mealprepmanual.com/a-not-so-brief-rundown-on-supplementation/: HTTP Error 429: Too Many Requests",
+   "lastOk": "2026-12-30",
+   "remaining": 0,
+   "last": {
+    "added": 206,
+    "updated": 0,
+    "unchanged": 0,
+    "duplicates": 0,
+    "review": 5,
+    "noRecipe": 155,
+    "failed": 509
+   }
   },
   {
    "id": "theproteinchef",
@@ -37,9 +64,22 @@
    "mode": "auto",
    "note": "",
    "delay": 2,
-   "status": "not run yet",
-   "recipes": 5,
-   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/"
+   "status": "ok",
+   "recipes": 617,
+   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
+   "lastRun": "2026-12-30",
+   "found": 675,
+   "lastOk": "2026-12-30",
+   "remaining": 0,
+   "last": {
+    "added": 612,
+    "updated": 5,
+    "unchanged": 0,
+    "duplicates": 2,
+    "review": 31,
+    "noRecipe": 56,
+    "failed": 0
+   }
   },
   {
    "id": "fitchef",
@@ -50,7 +90,8 @@
    "note": "FitChef asks for a licence before its collection is published elsewhere (partners@fitchef.com). Import single recipes for yourself in the app.",
    "delay": 2,
    "status": "link-only",
-   "recipes": 0
+   "recipes": 0,
+   "lastRun": "2026-12-30"
   },
   {
    "id": "macrochef",
@@ -60,9 +101,21 @@
    "mode": "auto",
    "note": "",
    "delay": 2,
-   "status": "not run yet",
+   "status": "failed",
    "recipes": 0,
-   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/"
+   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
+   "lastRun": "2026-12-30",
+   "error": "HTTP Error 403: Forbidden",
+   "remaining": 0,
+   "last": {
+    "added": 0,
+    "updated": 0,
+    "unchanged": 0,
+    "duplicates": 0,
+    "review": 0,
+    "noRecipe": 0,
+    "failed": 0
+   }
   },
   {
    "id": "fitmencook",
@@ -72,9 +125,22 @@
    "mode": "auto",
    "note": "Its robots.txt turns away named AI crawlers. This updater is a plain script reading public recipe data, which it allows.",
    "delay": 2,
-   "status": "not run yet",
-   "recipes": 0,
-   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/"
+   "status": "ok",
+   "recipes": 827,
+   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
+   "lastRun": "2026-12-30",
+   "found": 1203,
+   "lastOk": "2026-12-30",
+   "remaining": 0,
+   "last": {
+    "added": 827,
+    "updated": 0,
+    "unchanged": 0,
+    "duplicates": 5,
+    "review": 107,
+    "noRecipe": 371,
+    "failed": 0
+   }
   },
   {
    "id": "masonfit",
@@ -84,12 +150,26 @@
    "mode": "auto",
    "note": "",
    "delay": 2,
-   "status": "not run yet",
-   "recipes": 2,
+   "status": "ok",
+   "recipes": 325,
    "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
    "sitemaps": [
     "https://masonfit.com/sitemap_index.xml"
-   ]
+   ],
+   "lastRun": "2026-12-30",
+   "found": 497,
+   "error": "https://masonfit.com/breakfast-roll-ups/: HTTP Error 429: Too Many Requests",
+   "lastOk": "2026-12-30",
+   "remaining": 0,
+   "last": {
+    "added": 323,
+    "updated": 2,
+    "unchanged": 0,
+    "duplicates": 1,
+    "review": 6,
+    "noRecipe": 25,
+    "failed": 146
+   }
   },
   {
    "id": "coachluke",
@@ -99,9 +179,22 @@
    "mode": "auto",
    "note": "",
    "delay": 2,
-   "status": "not run yet",
-   "recipes": 5,
-   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/"
+   "status": "ok",
+   "recipes": 360,
+   "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
+   "lastRun": "2026-12-30",
+   "found": 3633,
+   "lastOk": "2026-12-30",
+   "remaining": 0,
+   "last": {
+    "added": 355,
+    "updated": 4,
+    "unchanged": 1,
+    "duplicates": 0,
+    "review": 2,
+    "noRecipe": 3223,
+    "failed": 0
+   }
   },
   {
    "id": "jalalsamfit",
@@ -111,9 +204,22 @@
    "mode": "auto",
    "note": "Mostly a shop. Only public blog posts are checked.",
    "delay": 2,
-   "status": "not run yet",
+   "status": "ok",
    "recipes": 0,
-   "include": "/blogs/"
+   "include": "/blogs/",
+   "lastRun": "2026-12-30",
+   "found": 3,
+   "lastOk": "2026-12-30",
+   "remaining": 0,
+   "last": {
+    "added": 0,
+    "updated": 0,
+    "unchanged": 0,
+    "duplicates": 0,
+    "review": 0,
+    "noRecipe": 2,
+    "failed": 0
+   }
   },
   {
    "id": "mealprepau",
@@ -123,9 +229,22 @@
    "mode": "auto",
    "note": "",
    "delay": 2,
-   "status": "not run yet",
-   "recipes": 0,
-   "include": "recipe"
+   "status": "ok",
+   "recipes": 9,
+   "include": "recipe",
+   "lastRun": "2026-12-30",
+   "found": 3031,
+   "lastOk": "2026-12-30",
+   "remaining": 0,
+   "last": {
+    "added": 9,
+    "updated": 0,
+    "unchanged": 0,
+    "duplicates": 0,
+    "review": 0,
+    "noRecipe": 21,
+    "failed": 0
+   }
   },
   {
    "id": "aussiefitness",
@@ -136,7 +255,8 @@
    "note": "A page of links, not recipes. Use Import for anything you find there.",
    "delay": 2,
    "status": "manual",
-   "recipes": 0
+   "recipes": 0,
+   "lastRun": "2026-12-30"
   },
   {
    "id": "social",
@@ -147,7 +267,8 @@
    "note": "These platforms don't allow automatic collection. Use Import and paste the caption.",
    "delay": 2,
    "status": "manual",
-   "recipes": 0
+   "recipes": 0,
+   "lastRun": "2026-12-30"
   }
  ]
 }
