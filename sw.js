@@ -1,5 +1,5 @@
 // Keeps the gym app working with no internet. Bump VERSION when the app changes.
-const VERSION = "h12-offline-2026-12-30";
+const VERSION = "h12-offline-2026-12-30-b";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./zxing.min.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
