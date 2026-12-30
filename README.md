@@ -14,3 +14,8 @@ Your workouts, food and weigh-ins are saved on your phone only, never in this re
 - `update-recipes.py` + `.github/workflows/update-recipes.yml` monthly update (Actions tab > Update recipes > Run workflow)
 
 Recipes stay credited and linked to their creators. Only facts are stored (name, amounts, times, macros), never a creator's written method.
+
+## Apple Health
+- `health.js` reads the text from an iPhone Shortcut, or Apple's own Health export file, in Progress > Sleep / Steps / Health.
+- Health data stays in the phone's browser storage. It is never sent to this repository or anywhere else, and it is left out of backups unless you switch that on.
+- **Never upload a backup file or a Health export here: this repository is public.**

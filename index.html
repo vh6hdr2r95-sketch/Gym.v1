@@ -642,7 +642,9 @@ function plannedSets(n,ex){
   if(wk.dl)return [{lab:"Easy",lo:ex.sets[last][1],hi:ex.sets[last][2],rirT:"4–5 RIR"}];
   return ex.sets.map((s,i)=>({lab:s[0],lo:s[1],hi:s[2],rirT:(i===0?wk.t[0]:ex.iso&&i===last?wk.t[2]:wk.t[1])+" RIR",hot:wk.peak&&ex.iso&&i===last?1:0}));
 }
-function setsFor(n,day,ex){const p=plannedSets(n,ex);return S(n,day).light&&!WEEKS[n-1].dl?p.slice(0,1):p}
+// "Lighter loads, +1 RIR": set from Progress > Sleep after you confirm it, for one workout only (s.adj)
+const adjOf=(n,day)=>{const s=W(n).s[day];return s&&s.adj&&!WEEKS[n-1].dl?s.adj:null};
+function setsFor(n,day,ex){const a=adjOf(n,day),p=plannedSets(n,ex).map(x=>a?{...x,rirT:x.rirT.replace(/\d+/g,v=>+v+a.rir),hot:0}:x);return S(n,day).light&&!WEEKS[n-1].dl?p.slice(0,1):p}
 function logOf(n,day,ex,len){const s=S(n,day);let l=s.sets[ex.id];if(!Array.isArray(l))l=s.sets[ex.id]=[];while(l.length<len)l.push({w:"",r:"",d:false});return l}
 const order=(n,day)=>n*10+DAY_IDX[day];
 const incOf=(name,ex)=>name!==ex.name&&CAT[name]?CAT[name].inc:ex.inc;
@@ -657,8 +659,8 @@ const rng=t=>{const m=String(t||"").match(/\d+/g);return m?[+m[0],+(m[1]||m[0])]
 // earlier sessions of this exact exercise, newest first; the same slot is preferred over other days
 function sessionsOf(n,day,ex,name){
   const all=[];
-  for(let k=n;k>=1;k--){if(WEEKS[k-1].dl)continue;for(const d of DAYS){if(order(k,d.id)>=order(n,day))continue;logsIn(k,d).forEach(({e,name:nm,l})=>{if(nm!==name)return;const dn=l.map((x,i)=>({...x,i,tr:rng(x.tg)||rng(plannedSets(k,e)[Math.min(i,e.sets.length-1)].rirT)})).filter(x=>x.d);if(dn.length)all.push({o:order(k,d.id),n:k,day:d.id,slot:e.id,l:dn})})}}
-  all.sort((a,b)=>b.o-a.o);const same=all.filter(x=>x.slot===ex.id&&x.day===day);return same.length?same:all;
+  for(let k=n;k>=1;k--){if(WEEKS[k-1].dl)continue;for(const d of DAYS){if(order(k,d.id)>=order(n,day))continue;logsIn(k,d).forEach(({e,name:nm,l})=>{if(nm!==name)return;const dn=l.map((x,i)=>({...x,i,tr:rng(x.tg)||rng(plannedSets(k,e)[Math.min(i,e.sets.length-1)].rirT)})).filter(x=>x.d);if(dn.length)all.push({o:order(k,d.id),n:k,day:d.id,slot:e.id,l:dn,adj:!!adjOf(k,d.id)})})}}
+  all.sort((a,b)=>b.o-a.o);const same=all.filter(x=>x.slot===ex.id&&x.day===day),l=same.length?same:all,full=l.filter(x=>!x.adj);return full.length?full:l; // eased workouts are not used to set later loads
 }
 // Repeated sessions finishing closer to failure than planned, or strength sliding while already at the planned effort.
 // Only judged on recorded RIR, and only inside the same block (a deload resets it).
@@ -687,6 +689,7 @@ function suggest(n,day,ex,name,plan){
     if(tired)return {w,why:"tired"};
     if(top)return {w:r1b(w+inc),why:"upr"};
     return {w,why:t&&a>t[1]?"tank":"same"}});
+  const adj=adjOf(n,day);if(adj)return {p,per:per.map(x=>x&&{...x,w:roundTo(x.w*adj.load,inc)||x.w}),refs,msg:"Eased for recovery: about 5% lighter, with 1 more rep in reserve.",up:false};
   const has=y=>per.some(x=>x&&x.why===y);
   const msg=has("deload")?"Deload: about 90% of your last set’s load, easy reps."
     :has("reload")?"Reload: 90–95% of that load to ease back in."
@@ -731,7 +734,7 @@ function renderTrain(){
   h+=`<div class="sess"><div style="flex:1"><h2>${esc(d.name)}</h2><div class="mut" style="font-size:13px">${dowOf(day)<0?"":DOWL[dowOf(day)]+" · "}${esc(d.focus)} · ${c.t} sets${s.fin?" · finished "+new Date(s.fin).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}):""}</div></div>
     <div class="ring" aria-label="${c.dn} of ${c.t} sets done"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" stroke="var(--p3)" stroke-width="5" fill="none"/><circle id="ringArc" cx="29" cy="29" r="25" stroke="var(--acc)" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct)}"/></svg><b id="ringTxt">${c.dn}/${c.t}</b></div></div>`;
   h+=`<div class="note ${wk.dl?"dl":""}">${esc(wk.note)}</div>`;
-  if(!wk.dl)h+=`<div class="chips"><button class="chip" data-act="light" aria-pressed="${!!s.light}">${s.light?"Lighter day on: 1 set each":"Short on time? Lighter day"}</button></div>`;
+  if(!wk.dl)h+=`<div class="chips"><button class="chip" data-act="light" aria-pressed="${!!s.light}">${s.light?"Lighter day on: 1 set each":"Short on time? Lighter day"}</button>${s.adj?`<button class="chip" data-hl="unadj" aria-pressed="true">Eased for recovery · Undo</button>`:""}</div>`;
   d.ex.forEach(ex=>{h+=exHTML(n,day,ex)});
   h+=`<label class="field"><span>Session notes</span><textarea id="note" rows="3" placeholder="Sleep, energy, pain, machine settings…">${esc(s.note)}</textarea></label>`;
   h+=`<button class="btn acc finish" data-act="finish">${s.fin?"View workout summary":"Finish workout"}</button>`;
@@ -805,6 +808,7 @@ function lineChart(points,{h=170,yFmt=v=>Math.round(v),xLabels,avg,target}={}){
 }
 function prList(){const out=[];allNames().forEach(name=>{const h=historyOf(name);if(h.length<2)return;let best=h[0];h.forEach(r=>{if(r.e>best.e+0.01&&r!==h[0]){out.push({name,n:r.n,w:r.w,r:r.r,e:r.e,gain:r.e-best.e});best=r}else if(r.e>best.e)best=r})});return out.sort((a,b)=>b.n-a.n||b.gain-a.gain).slice(0,8)}
 function renderProg(){
+  if(window.HL){const v=HL.view();if(v){$main.innerHTML=HL.tabs()+v;return}}
   const tot=totalDone();let sets=0,vol=0;
   for(let k=1;k<=NW;k++)DAYS.forEach(d=>{logsIn(k,d).forEach(({l})=>l.forEach(x=>{const w=num(x.w),r=num(x.r);if(x.d){sets++;if(w!=null&&r)vol+=w*r}}))});
   const prs=prList();
@@ -821,7 +825,7 @@ function renderProg(){
   h+=`<h3 class="blockh">Hard sets per muscle</h3>${weeksHTML(ui.week,"pweek")}<div class="card"><p class="mut" style="margin:0 0 6px;font-size:13px">Week ${ui.week}: sets done vs planned. Secondary muscles count as half a set.</p>${MUSCLES.filter(m=>ms.plan[m]>0).sort((a,b)=>ms.plan[b]-ms.plan[a]).map(m=>`<div class="mrow"><span>${esc(m[0].toUpperCase()+m.slice(1))}</span><div class="tr"><b style="width:${ms.done[m]/mx*100}%"></b><s style="left:${ms.plan[m]/mx*100}%"></s></div><span>${r1(ms.done[m])}/${r1(ms.plan[m])}</span></div>`).join("")}</div>`;
   h+=`<h3 class="blockh">Personal bests</h3><div class="card">${prs.length?prs.map(p=>`<div class="pr"><span><b>${esc(p.name)}</b><br><span class="mut">W${p.n} · ${fmtKg(p.w)} kg × ${p.r}</span></span><span style="text-align:right"><b>${r1(p.e)}</b><br><span class="delta up">+${r1(p.gain)} est. 1RM</span></span></div>`).join(""):`<p class="mut" style="margin:0">Beat your best estimated 1-rep max on any lift and it shows here.</p>`}</div>`;
   h+=`<h3 class="blockh">Backup</h3><div class="card"><p class="mut" style="margin:0 0 10px;font-size:13.5px">${mode==="db"?"Your log syncs to your account, so it's there on any device.":"This app keeps your log on this phone, and it works with no internet. Download a backup every week or so: if you change or reset your phone, Restore brings everything back."}${(()=>{try{const b=+localStorage.getItem("h8-lastbackup");return b?" Last backup: "+new Date(b).toLocaleDateString(undefined,{day:"numeric",month:"short"})+".":""}catch(e){return ""}})()}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn acc" data-act="csv">Export CSV</button><button class="btn" data-act="backup">Download backup</button><label class="btn" style="display:inline-flex;align-items:center">Restore backup<input type="file" id="restore" accept="application/json,.json" hidden></label></div></div>`;
-  $main.innerHTML=h;
+  $main.innerHTML=(window.HL?HL.tabs():"")+h;
 }
 
 /* body */
@@ -1009,7 +1013,7 @@ addEventListener("pointerup",e=>{if(!pdCk)return;const p=pdCk;pdCk=null;if(Math.
 addEventListener("pointercancel",()=>{pdCk=null},true);
 
 /* ---- diagnostics: errors are kept in your own private record so Claude can read them ---- */
-const APPV="h12-offline-2026-12-30-e";let diagQ=[],diagT=null,diagN=0;
+const APPV="h12-offline-2026-12-31-a";let diagQ=[],diagT=null,diagN=0;
 function diag(k,m){try{if(diagN++>80)return;diagQ.push({k,m:String(m).slice(0,600),at:Date.now(),v:APPV});clearTimeout(diagT);diagT=setTimeout(sendDiag,2000)}catch(e){}}
 async function sendDiag(){
   if(mode!=="db"||!db||!diagQ.length)return;
@@ -1069,10 +1073,10 @@ document.addEventListener("change",e=>{
   else if(t.id==="barW"){D("meta").bar=+t.value;touch("meta")}
   else if(t.id==="bwDate"){const B=D("body").e,v=B[t.value];const i=$("#bwIn");i.value=v!=null?fmtKg(v):"";$('[data-act="bwsave"]').textContent=v!=null?"Update":"Save"}
   else if(t.id==="restore"&&t.files&&t.files[0]){const f=t.files[0];f.text().then(txt=>{let j;try{j=JSON.parse(txt)}catch(_){toast("That file isn't a backup");return}if(!j||j.app!=="h8"||!j.docs){toast("That file isn't a backup from this app");return}
-    sheet(`<h3>Restore backup?</h3><p>This replaces everything logged in the app with the backup from ${esc(j.saved?new Date(j.saved).toLocaleString():"that file")}.</p><button class="btn acc" style="width:100%;min-height:48px" data-act="restorego">Replace with backup</button>`);restoreData=j.docs}).catch(()=>toast("Couldn't read that file"))}
+    sheet(`<h3>Restore backup?</h3><p>This replaces everything logged in the app with the backup from ${esc(j.saved?new Date(j.saved).toLocaleString():"that file")}.</p><button class="btn acc" style="width:100%;min-height:48px" data-act="restorego">Replace with backup</button>`);restoreData=j.docs;restoreHealth=j.health}).catch(()=>toast("Couldn't read that file"))}
 });
-let restoreData=null;
-document.addEventListener("click",e=>{const a=e.target.closest('[data-act="restorego"]');if(!a||!restoreData)return;for(let n=1;n<=NW;n++){docs["w"+n]={t:0,s:{}};touch("w"+n)}Object.keys(restoreData).forEach(k=>{if(/^(meta|body|foods|old8|xnotes|cook|w([1-9]|1[0-2])|f\d{4}-\d{2})$/.test(k)&&restoreData[k]&&typeof restoreData[k]==="object"){docs[k]=restoreData[k];if(!KEYS.includes(k))KEYS.push(k);touch(k)}});restoreData=null;migrate();ensureStart();pickOpen();closeSheet();render();toast("Backup restored")});
+let restoreData=null,restoreHealth=null;
+document.addEventListener("click",e=>{const a=e.target.closest('[data-act="restorego"]');if(!a||!restoreData)return;for(let n=1;n<=NW;n++){docs["w"+n]={t:0,s:{}};touch("w"+n)}Object.keys(restoreData).forEach(k=>{if(/^(meta|body|foods|old8|xnotes|cook|w([1-9]|1[0-2])|f\d{4}-\d{2})$/.test(k)&&restoreData[k]&&typeof restoreData[k]==="object"){docs[k]=restoreData[k];if(!KEYS.includes(k))KEYS.push(k);touch(k)}});restoreData=null;if(restoreHealth&&window.HL)HL.restore(restoreHealth);restoreHealth=null;migrate();ensureStart();pickOpen();closeSheet();render();toast("Backup restored")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet").classList.contains("on"))closeSheet();if(e.key==="Enter"&&e.target.id==="swCustom"){e.preventDefault();$('[data-act="swapcustom"]').click()}if(e.key==="Enter"&&e.target.id==="bwIn"){e.preventDefault();$('[data-act="bwsave"]').click()}});
 
 async function exportFile(kind){
@@ -1083,7 +1087,7 @@ async function exportFile(kind){
     rows.push([]);rows.push(["exercise","notes"]);Object.keys(D("xnotes").s).sort().forEach(k=>rows.push([k,D("xnotes").s[k]]));
     rows.push([]);rows.push(["date","bodyweight_kg"]);Object.keys(D("body").e).sort().forEach(dt=>rows.push([dt,D("body").e[dt]]));
     data=rows.map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(",")).join("\n");filename="hypertrophy-12-log.csv"}
-  else{data=JSON.stringify({app:"h8",saved:Date.now(),docs},null,1);filename="hypertrophy-12-backup.json"}
+  else{data=JSON.stringify({app:"h8",saved:Date.now(),docs,...(window.HL?HL.backup():{})},null,1);filename="hypertrophy-12-backup.json"}
   let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use("downloads")}catch(_){}
   if(dl){try{await dl.save({filename,data});toast("Saved "+filename);return}catch(err){}}
   try{const blob=new Blob([data],{type:kind==="csv"?"text/csv":"application/json"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
@@ -1479,11 +1483,12 @@ saveUI();render();tick();connect();
 if("serviceWorker" in navigator&&window.isSecureContext){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // helpers shared with cookbook.js
-window.H12={ui,$,esc,num,today,parseD,busy,saveUI,r1,fmonth,MEALS};
+window.H12={ui,$,esc,num,today,parseD,busy,saveUI,r1,fmonth,MEALS,DAYS,WEEKS,SFULL,DOWL};
 addEventListener("resize",()=>{if((ui.tab==="prog"||ui.tab==="body")&&!busy())render()});
 }
 </script>
 <script src="meal-planner.js"></script>
 <script src="cookbook.js"></script>
+<script src="health.js"></script>
 </body>
 </html>
