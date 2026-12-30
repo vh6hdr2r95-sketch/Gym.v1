@@ -6,3 +6,11 @@ iPhone: open the GitHub Pages link in Safari, then tap Share → Add to Home Scr
 Android: open it in Chrome, then tap ⋮ → Install app.
 
 Your workouts, food and weigh-ins are saved on your phone only, never in this repository. Use Progress → Download backup to keep a copy.
+
+
+## Smart Cookbook files
+- `recipes.json` recipe database, `ingredients.json` nutrition per 100 g, `creators.json`, `sources.json` (add a website here)
+- `meal-planner.js` macro engine, `cookbook.js` Planner and Cookbook screens
+- `update-recipes.py` + `.github/workflows/update-recipes.yml` monthly update (Actions tab > Update recipes > Run workflow)
+
+Recipes stay credited and linked to their creators. Only facts are stored (name, amounts, times, macros), never a creator's written method.

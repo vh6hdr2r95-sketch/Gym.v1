@@ -196,8 +196,31 @@ details.tools summary{padding:9px 2px 5px;font-size:13px;font-weight:600;color:v
 details.tools summary::-webkit-details-marker{display:none}
 details.tools summary::before{content:"▸ "}
 details.tools[open] summary::before{content:"▾ "}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{flex:none;background:var(--p2);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;min-height:36px;white-space:nowrap}
+.chip[aria-pressed=true]{border-color:var(--acc);color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.cchips{display:flex;gap:6px;overflow-x:auto;margin:4px -14px 0;padding:2px 14px 6px;scrollbar-width:none}.cchips::-webkit-scrollbar{display:none}
+.csm{font-size:12.5px;line-height:1.4;margin:6px 0 0}
+.cstep{display:flex;align-items:center;gap:10px;padding:6px 0}.cstep>span{flex:1;font-weight:600}.cstep>b{min-width:34px;text-align:center;font-size:17px}.cstep .btn{min-width:44px;min-height:40px;font-size:18px;padding:0}
+.cleft{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px;text-align:center;line-height:1.15}.cleft b{display:block;font:800 24px "Barlow Condensed",sans-serif}.cleft b.neg{color:var(--red)}.cleft span{font-size:11.5px;color:var(--mut)}
+.ccount{background:var(--p2);border-radius:8px;padding:5px 9px;font-size:12.5px;color:var(--mut)}.ccount b{color:var(--ink)}.ccount.ok,.ccount.ok b{color:var(--acc2)}
+.cbig{width:100%;min-height:48px;margin:8px 0}
+.cth{display:flex;justify-content:space-between;align-items:baseline}.cth span{font:500 13px Inter,sans-serif}
+.cslot{margin-bottom:10px}.cslot.lk{border-color:var(--acc)}.crec{margin-bottom:10px}
+.ctitle{display:block;flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;min-height:44px}.ctitle b{display:block;font-size:15.5px;line-height:1.25}.ctitle small{display:block;font-size:12.5px;color:var(--mut);margin-top:2px}
+.crow{display:flex;gap:10px;align-items:flex-start}.crow img{width:64px;height:64px;object-fit:cover;border-radius:10px;background:var(--p2);flex:none}
+.cfav{background:none;border:0;font-size:24px;line-height:1;width:44px;height:44px;flex:none;color:var(--mut)}.cfav[aria-pressed=true]{color:var(--acc)}
+.cmac{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:13.5px}
+.cmatch{flex:none;font-size:12.5px;font-weight:700;border-radius:8px;padding:4px 8px;background:var(--p3);color:var(--mut)}.cmatch.hi{background:var(--done);color:var(--acc)}.cmatch.mid{color:var(--amb)}
+.cacts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}a.btn{display:inline-grid;place-content:center;text-decoration:none;color:inherit}.sheet a.btn{color:inherit}
+.cselbar{position:sticky;top:calc(6px + env(safe-area-inset-top,0px));z-index:5;display:flex;justify-content:space-between;align-items:center;background:var(--p1);border:1px solid var(--acc);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+.csel{display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:8px;min-height:32px}.csel input,.cing input{width:20px;height:20px;accent-color:var(--acc);flex:none}
+.chero{width:100%;max-height:200px;object-fit:cover;border-radius:12px;margin-bottom:8px;display:block}
+.cing td{font-size:13px;vertical-align:top}.cing td:nth-child(n+2),.cing th:nth-child(n+2){text-align:right;white-space:nowrap;width:1%;padding-left:8px}.cing th{font-size:11.5px;color:var(--mut);font-weight:600}.cing label{display:flex;gap:8px}.cing .ch td:last-child{color:var(--acc);font-weight:700}.cing input:checked+span{opacity:.5;text-decoration:line-through}
+.cmet{margin:0;padding-left:20px}.cmet li{margin:6px 0;line-height:1.45}
 .ndot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin-left:7px;vertical-align:middle}
 .ndot[hidden],.xnf .btn[hidden]{display:none}
+.cn{display:block;min-height:92px;line-height:1.4;margin-top:8px}
 .xn{display:block;min-height:92px;line-height:1.4;resize:none;overflow:hidden;margin:4px 0 6px}
 .xnf{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;font-size:12.5px;color:var(--mut)}
 .tb{font-size:13.5px;padding:2px 2px 8px}
@@ -537,7 +560,7 @@ function mondayOf(d){const x=new Date(d);const k=(x.getDay()+6)%7;x.setDate(x.ge
 
 /* ================= STATE & STORAGE ================= */
 const LS="h8-v1", LSUI="h8-ui", LST="h8-timer";
-const BASEKEYS=["meta","body","foods","old8","xnotes",...WEEKS.map(w=>"w"+w.n)];
+const BASEKEYS=["meta","body","foods","old8","xnotes","cook",...WEEKS.map(w=>"w"+w.n)];
 function monthKeys(){const out=[],d=new Date(2026,11,1),end=new Date();end.setDate(1);let g=0;while(d<=end&&g++<36){out.push("f"+d.getFullYear()+"-"+pad(d.getMonth()+1));d.setMonth(d.getMonth()+1)}return out}
 let KEYS=[...BASEKEYS,...monthKeys()];
 let docs={};
@@ -986,7 +1009,7 @@ addEventListener("pointerup",e=>{if(!pdCk)return;const p=pdCk;pdCk=null;if(Math.
 addEventListener("pointercancel",()=>{pdCk=null},true);
 
 /* ---- diagnostics: errors are kept in your own private record so Claude can read them ---- */
-const APPV="h12-offline-2026-12-30-d";let diagQ=[],diagT=null,diagN=0;
+const APPV="h12-offline-2026-12-30-e";let diagQ=[],diagT=null,diagN=0;
 function diag(k,m){try{if(diagN++>80)return;diagQ.push({k,m:String(m).slice(0,600),at:Date.now(),v:APPV});clearTimeout(diagT);diagT=setTimeout(sendDiag,2000)}catch(e){}}
 async function sendDiag(){
   if(mode!=="db"||!db||!diagQ.length)return;
@@ -1049,7 +1072,7 @@ document.addEventListener("change",e=>{
     sheet(`<h3>Restore backup?</h3><p>This replaces everything logged in the app with the backup from ${esc(j.saved?new Date(j.saved).toLocaleString():"that file")}.</p><button class="btn acc" style="width:100%;min-height:48px" data-act="restorego">Replace with backup</button>`);restoreData=j.docs}).catch(()=>toast("Couldn't read that file"))}
 });
 let restoreData=null;
-document.addEventListener("click",e=>{const a=e.target.closest('[data-act="restorego"]');if(!a||!restoreData)return;for(let n=1;n<=NW;n++){docs["w"+n]={t:0,s:{}};touch("w"+n)}Object.keys(restoreData).forEach(k=>{if(/^(meta|body|foods|old8|xnotes|w([1-9]|1[0-2])|f\d{4}-\d{2})$/.test(k)&&restoreData[k]&&typeof restoreData[k]==="object"){docs[k]=restoreData[k];if(!KEYS.includes(k))KEYS.push(k);touch(k)}});restoreData=null;migrate();ensureStart();pickOpen();closeSheet();render();toast("Backup restored")});
+document.addEventListener("click",e=>{const a=e.target.closest('[data-act="restorego"]');if(!a||!restoreData)return;for(let n=1;n<=NW;n++){docs["w"+n]={t:0,s:{}};touch("w"+n)}Object.keys(restoreData).forEach(k=>{if(/^(meta|body|foods|old8|xnotes|cook|w([1-9]|1[0-2])|f\d{4}-\d{2})$/.test(k)&&restoreData[k]&&typeof restoreData[k]==="object"){docs[k]=restoreData[k];if(!KEYS.includes(k))KEYS.push(k);touch(k)}});restoreData=null;migrate();ensureStart();pickOpen();closeSheet();render();toast("Backup restored")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet").classList.contains("on"))closeSheet();if(e.key==="Enter"&&e.target.id==="swCustom"){e.preventDefault();$('[data-act="swapcustom"]').click()}if(e.key==="Enter"&&e.target.id==="bwIn"){e.preventDefault();$('[data-act="bwsave"]').click()}});
 
 async function exportFile(kind){
@@ -1200,6 +1223,7 @@ function renderFood(){
   const dt=ui.fdate||today(),day=peekDay(dt),t=totals(day),g=goals(),rem=g.kcal-t.kcal,isT=dt===today();
   const dayName=isT?"Today":dt===addDays(today(),-1)?"Yesterday":parseD(dt).toLocaleDateString(undefined,{weekday:"long"});
   let h=`<div class="fdate"><button class="btn sm" data-fa="prevday" aria-label="Previous day">‹</button><div><b>${esc(dayName)}</b><span class="mut">${parseD(dt).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}</span></div><button class="btn sm" data-fa="nextday" aria-label="Next day" ${isT?"disabled":""}>›</button><button class="btn sm" data-fa="goals">Goals</button></div>`;
+  if(window.CB){if(ui.fview&&ui.fview!=="log"){$main.innerHTML=CB.tabs()+(ui.fview==="plan"?h:"")+CB.render();return}h=CB.tabs()+h}
   if(g.unset)h+=`<div class="note">Set your calorie and protein goals so the numbers below mean something. <button class="btn sm acc" data-fa="goals" style="margin-left:6px">Set goals</button></div>`;
   const pct=Math.min(1,t.kcal/Math.max(1,g.kcal)),C=2*Math.PI*44,over=rem<0;
   h+=`<section class="card fsum"><div class="fring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" stroke="var(--p3)" stroke-width="9" fill="none"/><circle cx="50" cy="50" r="44" stroke="${over?"var(--red)":"var(--acc)"}" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct)}" transform="rotate(-90 50 50)"/></svg><div><b>${Math.abs(rem).toLocaleString()}</b><span>${over?"over":"remaining"}</span></div></div>
@@ -1454,8 +1478,12 @@ if(!["train","food","prog","body","plan"].includes(ui.tab))ui.tab="train";
 saveUI();render();tick();connect();
 if("serviceWorker" in navigator&&window.isSecureContext){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+// helpers shared with cookbook.js
+window.H12={ui,$,esc,num,today,parseD,busy,saveUI,r1,fmonth,MEALS};
 addEventListener("resize",()=>{if((ui.tab==="prog"||ui.tab==="body")&&!busy())render()});
 }
 </script>
+<script src="meal-planner.js"></script>
+<script src="cookbook.js"></script>
 </body>
 </html>

@@ -1,0 +1,231 @@
+{
+ "version": 1,
+ "creators": [
+  {
+   "id": "jalalsamfit",
+   "name": "Jalal Sameja",
+   "handle": "@jalalsamfit",
+   "site": "https://jalalsamfit.com/",
+   "authors": [
+    "Jalal Sameja",
+    "jalalsamfit"
+   ],
+   "siteVerified": false,
+   "collect": "auto",
+   "note": "Website is a shop; any public blog recipes are checked monthly."
+  },
+  {
+   "id": "aussiefitness",
+   "name": "Aussie Fitness",
+   "handle": "@_aussiefitness",
+   "site": "https://linktr.ee/aussiefitness",
+   "authors": [],
+   "siteVerified": false,
+   "collect": "manual",
+   "note": "Shares on social media, which can't be collected automatically. Add recipes with Import (paste the caption)."
+  },
+  {
+   "id": "karimcooks",
+   "name": "Karim Cooks",
+   "handle": "@ice.karimcooks",
+   "site": "",
+   "authors": [],
+   "siteVerified": false,
+   "collect": "manual",
+   "note": "Shares on social media, which can't be collected automatically. Add recipes with Import (paste the caption)."
+  },
+  {
+   "id": "stealthhealth",
+   "name": "Stealth Health Life (Tom Walsh)",
+   "handle": "@stealth_health_life",
+   "site": "https://stealthhealthcookbook.com/",
+   "authors": [
+    "Tom Walsh"
+   ],
+   "siteVerified": true,
+   "collect": "manual",
+   "note": "His cookbook is a paid product. Shares on social media, which can't be collected automatically. Add recipes with Import (paste the caption)."
+  },
+  {
+   "id": "cookingforgains",
+   "name": "Cooking for Gains",
+   "handle": "@cookingforgains_",
+   "site": "",
+   "authors": [],
+   "siteVerified": false,
+   "collect": "manual",
+   "note": "Shares on social media, which can't be collected automatically. Add recipes with Import (paste the caption)."
+  },
+  {
+   "id": "panaceapalm",
+   "name": "Panacea Palm",
+   "handle": "@panaceapalm",
+   "site": "",
+   "authors": [],
+   "siteVerified": false,
+   "collect": "manual",
+   "note": "Shares on social media, which can't be collected automatically. Add recipes with Import (paste the caption)."
+  },
+  {
+   "id": "leelem",
+   "name": "Lee Lem",
+   "handle": "@lee.lem",
+   "site": "https://lee-lem.com/",
+   "authors": [
+    "Lee Lem"
+   ],
+   "siteVerified": false,
+   "collect": "manual",
+   "note": "Banhminseo describes itself as “Minseo and Lee's food blog” and links to lee-lem.com. Its recipes are credited to their listed author."
+  },
+  {
+   "id": "mealprepmanual",
+   "name": "Josh Cortis (The Meal Prep Manual)",
+   "handle": "",
+   "site": "https://mealprepmanual.com/",
+   "authors": [
+    "Josh Cortis",
+    "The Meal Prep Manual"
+   ],
+   "siteVerified": false,
+   "collect": "auto",
+   "note": ""
+  },
+  {
+   "id": "felu",
+   "name": "Felu (Fit by Cooking)",
+   "handle": "",
+   "site": "",
+   "authors": [],
+   "siteVerified": false,
+   "collect": "manual",
+   "note": "Shares on social media, which can't be collected automatically. Add recipes with Import (paste the caption)."
+  },
+  {
+   "id": "makaylathomas",
+   "name": "MaKayla Thomas",
+   "handle": "@makayla_thomas_fit",
+   "site": "",
+   "authors": [],
+   "siteVerified": false,
+   "collect": "manual",
+   "note": "Shares on social media, which can't be collected automatically. Add recipes with Import (paste the caption)."
+  },
+  {
+   "id": "exercise4cheatmeals",
+   "name": "Exercise4CheatMeals",
+   "handle": "",
+   "site": "",
+   "authors": [],
+   "siteVerified": false,
+   "collect": "manual",
+   "note": "Shares on social media, which can't be collected automatically. Add recipes with Import (paste the caption)."
+  },
+  {
+   "id": "banhminseo",
+   "name": "Banhminseo (Minseo Kim)",
+   "handle": "@banhminseo",
+   "site": "https://banhminseo.com/",
+   "authors": [
+    "Minseo Kim"
+   ],
+   "siteVerified": true,
+   "collect": "auto",
+   "note": ""
+  },
+  {
+   "id": "mattwest",
+   "name": "Matt West (Road to Aesthetics)",
+   "handle": "",
+   "site": "",
+   "authors": [],
+   "siteVerified": false,
+   "collect": "manual",
+   "note": "Shares on social media, which can't be collected automatically. Add recipes with Import (paste the caption)."
+  },
+  {
+   "id": "theproteinchef",
+   "name": "The Protein Chef (Derek Howes)",
+   "handle": "",
+   "site": "https://theproteinchef.co/",
+   "authors": [
+    "Derek Howes"
+   ],
+   "siteVerified": true,
+   "collect": "auto",
+   "note": ""
+  },
+  {
+   "id": "thefitnesschef",
+   "name": "The Fitness Chef",
+   "handle": "@thefitnesschef_",
+   "site": "",
+   "authors": [],
+   "siteVerified": false,
+   "collect": "manual",
+   "note": "Shares on social media, which can't be collected automatically. Add recipes with Import (paste the caption)."
+  },
+  {
+   "id": "masonfit",
+   "name": "Mason Woodruff",
+   "handle": "",
+   "site": "https://masonfit.com/",
+   "authors": [
+    "Mason Woodruff"
+   ],
+   "siteVerified": true,
+   "collect": "auto",
+   "note": ""
+  },
+  {
+   "id": "coachluke",
+   "name": "Coach Luke",
+   "handle": "",
+   "site": "https://coachluke.com/",
+   "authors": [
+    "Coach Luke"
+   ],
+   "siteVerified": true,
+   "collect": "auto",
+   "note": ""
+  },
+  {
+   "id": "macrochef",
+   "name": "MacroChef",
+   "handle": "",
+   "site": "https://www.macro-chef.com/",
+   "authors": [
+    "MacroChef",
+    "Macro Chef"
+   ],
+   "siteVerified": true,
+   "collect": "auto",
+   "note": ""
+  },
+  {
+   "id": "fitmencook",
+   "name": "Fit Men Cook",
+   "handle": "",
+   "site": "https://fitmencook.com/",
+   "authors": [
+    "Fit Men Cook",
+    "Kevin Curry"
+   ],
+   "siteVerified": false,
+   "collect": "auto",
+   "note": ""
+  },
+  {
+   "id": "fitchef",
+   "name": "FitChef",
+   "handle": "",
+   "site": "https://fitchef.com/",
+   "authors": [
+    "FitChef"
+   ],
+   "siteVerified": true,
+   "collect": "link-only",
+   "note": "Link only: the site requires a licence to publish copies of its collection."
+  }
+ ]
+}

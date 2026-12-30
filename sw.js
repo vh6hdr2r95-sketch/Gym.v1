@@ -1,11 +1,14 @@
 // Keeps the gym app working with no internet. Bump VERSION when the app changes.
-const VERSION = "h12-offline-2026-12-30-d";
-const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./zxing.min.js"];
+const VERSION = "h12-offline-2026-12-30-e";
+const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./zxing.min.js",
+  "./meal-planner.js", "./cookbook.js", "./recipes.json", "./ingredients.json", "./creators.json", "./sources.json"];
+const COOKBOOK = "h12-cookbook"; // newest downloaded recipe database, kept across app updates
+const DATA = /\/(recipes|ingredients|creators|sources)\.json$/;
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== COOKBOOK).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
   const req = e.request;
@@ -17,6 +20,14 @@ self.addEventListener("fetch", e => {
   if (req.mode === "navigate") {
     e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(VERSION).then(x => x.put("./index.html", c)); return r; })
       .catch(() => caches.match("./index.html")));
+    return;
+  }
+  // recipe files: newest from the network when online (up to 6 s), otherwise the saved copy
+  if (url.origin === location.origin && DATA.test(url.pathname)) {
+    const key = url.origin + url.pathname;
+    const net = fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(VERSION).then(x => x.put(key, c)); } return r; });
+    const late = new Promise((ok, no) => setTimeout(() => no(new Error("slow")), 6000));
+    e.respondWith(Promise.race([net, late]).then(r => r.ok ? r : Promise.reject()).catch(() => caches.match(key).then(hit => hit || net)));
     return;
   }
   // everything else (icons, fonts): saved copy first, refresh in the background
