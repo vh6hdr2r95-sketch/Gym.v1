@@ -21,7 +21,7 @@
 :root[data-theme=light]{color-scheme:light;--bg:#f2f4f1;--p1:#ffffff;--p2:#f1f4f0;--p3:#e6ebe5;--ink:#121614;--mut:#5c6862;--line:#dde3dc;--acc:#b8ec3e;--accink:#101410;--acc2:#4c8a00;--amb:#b97a00;--red:#c9372c;--blue:#2c64c9;--done:#eef8dc}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-top:env(safe-area-inset-top,0px)}
 h1,h2,h3,.cond{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;letter-spacing:.005em;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -355,6 +355,49 @@ details.tools[open] summary::before{content:"▾ "}
 .wk7 span{font-size:11px;color:var(--mut);margin-top:4px}
 </style>
 
+<style>
+/* ===== layout rules shared by every screen (keep this block last) ===== */
+html{scroll-padding:calc(12px + env(safe-area-inset-top,0px)) 0 calc(140px + env(safe-area-inset-bottom,0px))}
+/* solid strip behind the clock and Dynamic Island, so scrolled content never shows under them */
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30;pointer-events:none}
+.wrap{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+nav.tabs,.timer{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+input,select,textarea{box-sizing:border-box;min-width:0;max-width:100%}select{text-overflow:ellipsis}
+input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,1em)}
+/* iPhone Safari gives date and time boxes its own button sizing and minimum width. Switching off the native look
+   hands sizing back to the page; the normal iPhone date and time pickers still open on tap. */
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0!important;-webkit-min-logical-width:0;max-width:100%;min-height:46px;margin:0;text-align:left;line-height:1.35}
+input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.35em}
+.field,.fgrid>*,.tiles>*,.card>*{min-width:0;max-width:100%}
+.card>.cchips{max-width:none}
+/* side-by-side fields: two columns while each has room, one column when it doesn't; boxes line up even if a label wraps */
+.fgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));align-items:end;gap:0 10px}
+.seg{flex-wrap:wrap}.seg button{flex:1 1 0;min-width:max-content}
+.cth{flex-wrap:wrap}
+.logo{flex:none}.top h1{font-size:clamp(21px,6.6vw,24px);white-space:nowrap}.top>div:nth-child(2){flex:none;max-width:calc(100% - 118px)}.top .sync{flex:0 1 auto}
+.days button{padding:8px 6px;overflow-wrap:break-word}
+.days button small{overflow:visible;text-overflow:clip;white-space:nowrap;line-height:1.3}
+.days button small i{display:block;font-style:normal}
+.mrow .tr s{margin-left:-2px}
+/* rest timer: exercise name on its own line, controls underneath */
+.timer{bottom:calc(58px + env(safe-area-inset-bottom,0px))}
+.fsum>p,.fsum>.mut{grid-column:1/-1}
+.timer .in{flex-wrap:wrap;gap:4px 8px;padding:8px 14px}
+.timer .l{order:-1;flex:0 0 100%;overflow:visible;white-space:normal;font-size:12px}
+.timer .l:empty{display:none}
+.timer .in>div:first-child{margin-right:auto}
+@media (max-width:359px){
+  input[type=time],input[type=date]{position:relative;padding-left:10px;padding-right:8px}
+  input[type=time]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+  .srow input::placeholder{font-size:14px}
+  .timer .in{gap:4px 6px}.timer .btn{padding:6px 8px}.timer .t{min-width:62px;font-size:27px}
+  .fsum{grid-template-columns:88px minmax(0,1fr);gap:4px 10px}
+  .fsum .fring,.fsum .fring svg{width:88px;height:88px}.fsum .fring{grid-row:1/span 3}.fsum .fring>div b{font-size:23px}.fsum .fring>div span{font-size:10.5px}
+  .fsum .feq{grid-row:4;grid-column:1/-1;justify-content:space-around;margin-top:6px}
+  .mac{grid-template-columns:44px minmax(16px,1fr) auto;font-size:12px}
+}
+</style>
+
 <script>
 {
 /* ================= PROGRAM ================= */
@@ -533,6 +576,7 @@ const SCHED0=["","ua","la","","ub","lb","ar"],WEEK=[1,2,3,4,5,6,0];
 const SCARD={"":["Rest"],ua:["Upper","A"],la:["Lower","A"],ub:["Upper","B"],lb:["Lower","B"],ar:["Arms","& WP"]},SFULL={"":"Rest",ua:"Upper A",la:"Lower A",ub:"Upper B",lb:"Lower B",ar:"Arms & Weak Points"};
 function sched(){const x=D("meta").sched;return Array.isArray(x)&&x.length===7&&x.every(v=>SCARD.hasOwnProperty(v))?x:SCHED0}
 const dowOf=id=>sched().indexOf(id),dowTxt=id=>{const i=dowOf(id);return i<0?"":DOWN[i]+" · "};
+const daySmall=(id,t)=>`${dowOf(id)<0?"":`<i>${DOWN[dowOf(id)]}</i>`}<i>${t}</i>`;
 const dayList=()=>[...DAYS].sort((a,b)=>{const f=x=>{const i=dowOf(x.id);return i<0?9:WEEK.indexOf(i)};return f(a)-f(b)});
 // each workout sits on one day only: picking one that is already placed swaps the two days
 function setSched(i,id){const x=[...sched()],was=x[i],j=id?x.indexOf(id):-1;if(was===id)return;x[i]=id;if(j>=0)x[j]=was;D("meta").sched=x;touch("meta");const y=scrollY;render();scrollTo(0,y);
@@ -729,7 +773,7 @@ function renderTrain(){
   const n=ui.week,day=ui.day,wk=WEEKS[n-1],d=DAYS[DAY_IDX[day]],s=S(n,day),c=counts(n,day);
   let h=heroHTML(n)+weeksHTML(n,"week");
   h+=`<div class="sect"><h2>Week ${n} workouts</h2><span class="mut" style="font-size:13px">${weekDone(n)}/5 complete</span></div><div class="days">`;
-  h+=dayList().map(x=>{const cc=counts(n,x.id),f=sessDone(n,x.id);return `<button data-day="${x.id}" aria-pressed="${x.id===day}" class="${f?"fin":""}">${esc(x.sn||x.name)}<small>${dowTxt(x.id)}${f?"Done":cc.dn+"/"+cc.t}</small></button>`}).join("")+`</div>`;
+  h+=dayList().map(x=>{const cc=counts(n,x.id),f=sessDone(n,x.id);return `<button data-day="${x.id}" aria-pressed="${x.id===day}" class="${f?"fin":""}">${esc(x.sn||x.name)}<small>${daySmall(x.id,f?"Done":cc.dn+"/"+cc.t)}</small></button>`}).join("")+`</div>`;
   const pct=c.t?c.dn/c.t:0,C=2*Math.PI*25;
   h+=`<div class="sess"><div style="flex:1"><h2>${esc(d.name)}</h2><div class="mut" style="font-size:13px">${dowOf(day)<0?"":DOWL[dowOf(day)]+" · "}${esc(d.focus)} · ${c.t} sets${s.fin?" · finished "+new Date(s.fin).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}):""}</div></div>
     <div class="ring" aria-label="${c.dn} of ${c.t} sets done"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" stroke="var(--p3)" stroke-width="5" fill="none"/><circle id="ringArc" cx="29" cy="29" r="25" stroke="var(--acc)" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct)}"/></svg><b id="ringTxt">${c.dn}/${c.t}</b></div></div>`;
@@ -857,7 +901,7 @@ function renderBody(){
       if(g.mode!=="maint"&&Math.sign(rate)===Math.sign(g.gap)&&Math.abs(rate)>0.05){const wks=Math.abs(g.gap)/(Math.abs(rate)/100*ref);line+=` At this rate you'll reach it in about ${Math.max(1,Math.round(wks))} week${Math.round(wks)===1?"":"s"}.`}
     }
     verdict=line}
-  h+=`<div class="card" style="margin-top:0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="font-size:22px">Weekly averages</h3><label style="display:flex;align-items:center;gap:6px;font-size:13px" class="mut">Target <input id="target" type="text" inputmode="decimal" autocomplete="off" value="${esc(D("meta").target??"")}" aria-label="Target bodyweight in kg" style="width:64px;height:38px;background:var(--p2);border:1px solid var(--line);border-radius:9px;text-align:center;font-size:16px;font-weight:700;color:var(--ink)"> kg</label></div>`;
+  h+=`<div class="card" style="margin-top:0"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h3 style="font-size:22px">Weekly averages</h3><label style="display:flex;align-items:center;gap:6px;font-size:13px" class="mut">Target <input id="target" type="text" inputmode="decimal" autocomplete="off" value="${esc(D("meta").target??"")}" aria-label="Target bodyweight in kg" style="flex:none;width:68px;height:40px;padding:0 4px;background:var(--p2);border:1px solid var(--line);border-radius:9px;text-align:center;font-size:16px;font-weight:700;color:var(--ink)"> kg</label></div>`;
   if(verdict)h+=`<div class="verdict">${esc(verdict)}</div>`;
   const pts=[];Object.entries(B).forEach(([dt,v])=>{const k=weekOfDate(dt);if(k>=0&&k<=NW){const off=((parseD(dt)-parseD(addDays(D("meta").start,(k-1)*7)))/864e5)/7;pts.push({x:k-0.35+off*0.7,y:v})}});
   const av=all.filter(x=>x.avg!=null).map(x=>({x:x.n,y:x.avg}));
@@ -910,7 +954,7 @@ function openSwap(exId){
    <div class="seg" role="group" aria-label="How long"><button data-act="scope" data-v="today" aria-pressed="${swapCtx.scope==="today"}">Today only</button><button data-act="scope" data-v="rest" aria-pressed="${swapCtx.scope==="rest"}">Week ${n} onwards</button></div>
    <div id="swopts"><div class="fsec">Program pick</div>${opt(ex.name)}${cur!==ex.name&&!list.includes(cur)?`<div class="fsec">Your exercise</div>${opt(cur)}`:""}<div class="fsec">Alternatives, best tier first</div>${list.map(opt).join("")}</div>
    <p class="mut" style="font-size:12.5px;margin:8px 0">${vid?`<b>S, A, B tier</b> = ranked by Jeff Nippard in his published videos (<a href="${YT+vid}" target="_blank" rel="noopener">watch</a>).`:"No published Jeff Nippard tier list was found for this muscle."}${anyEst?` <b>~ est.</b> = this app’s estimate from his criteria, not his ranking.`:""} Each exercise keeps its own history.</p>
-   <div class="fsec">Something else</div><div style="display:flex;gap:6px;margin:4px 0 0"><input id="swCustom" type="text" maxlength="60" placeholder="Type your own exercise" aria-label="Your own exercise" style="flex:1;min-width:0;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px"><button class="btn acc" data-act="swapcustom">Use</button></div>`);
+   <div class="fsec">Something else</div><div style="display:flex;gap:6px;margin:4px 0 0"><input id="swCustom" type="text" maxlength="60" placeholder="Your own exercise" aria-label="Your own exercise" style="flex:1;min-width:0;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px"><button class="btn acc" data-act="swapcustom">Use</button></div>`);
 }
 function doSwap(name){
   name=(name||"").trim();if(!name||!swapCtx)return;
@@ -971,7 +1015,7 @@ setInterval(tick,250);
 function rowCtx(el){const sec=el.closest("section.ex"),row=el.closest(".srow");if(!sec)return null;const ex=exById[sec.dataset.ex],n=ui.week,day=ui.day,plan=setsFor(n,day,ex);return {sec,row,ex,n,day,plan,log:logOf(n,day,ex,plan.length),i:row?+row.dataset.i:-1}}
 function refreshCounts(){
   const c=counts(ui.week,ui.day),C=2*Math.PI*25,a=$("#ringArc");if(a)a.setAttribute("stroke-dashoffset",C*(1-(c.t?c.dn/c.t:0)));const t=$("#ringTxt");if(t)t.textContent=c.dn+"/"+c.t;
-  const b=document.querySelector(`.days button[data-day="${ui.day}"] small`);if(b)b.textContent=dowTxt(ui.day)+(sessDone(ui.week,ui.day)?"Done":c.dn+"/"+c.t);
+  const b=document.querySelector(`.days button[data-day="${ui.day}"] small`);if(b)b.innerHTML=daySmall(ui.day,sessDone(ui.week,ui.day)?"Done":c.dn+"/"+c.t);
   const bt=document.querySelector(`.days button[data-day="${ui.day}"]`);if(bt)bt.classList.toggle("fin",sessDone(ui.week,ui.day));
 }
 function refreshTools(ctx){const t=ctx.sec.querySelector(`[data-tools="${ctx.ex.id}"]`);if(t)t.innerHTML=toolsHTML(ctx.n,ctx.day,ctx.ex)}
@@ -1013,7 +1057,7 @@ addEventListener("pointerup",e=>{if(!pdCk)return;const p=pdCk;pdCk=null;if(Math.
 addEventListener("pointercancel",()=>{pdCk=null},true);
 
 /* ---- diagnostics: errors are kept in your own private record so Claude can read them ---- */
-const APPV="h12-offline-2026-12-31-a";let diagQ=[],diagT=null,diagN=0;
+const APPV="h12-offline-2026-12-31-b";let diagQ=[],diagT=null,diagN=0;
 function diag(k,m){try{if(diagN++>80)return;diagQ.push({k,m:String(m).slice(0,600),at:Date.now(),v:APPV});clearTimeout(diagT);diagT=setTimeout(sendDiag,2000)}catch(e){}}
 async function sendDiag(){
   if(mode!=="db"||!db||!diagQ.length)return;
@@ -1210,7 +1254,7 @@ function waterHTML(dt,wv,wg){
   let h=`<section class="card fwater"><div class="wtop"><div><b>Water</b> <span class="mut">${wL(wv)} / ${wL(wg)} L</span></div><b>${pct}%</b></div><div class="tr" style="margin-top:6px" role="progressbar" aria-label="Water" aria-valuenow="${Math.min(100,pct)}" aria-valuemin="0" aria-valuemax="100"><b style="width:${Math.min(100,pct)}%;background:var(--blue)"></b></div>
    <div class="mut" style="font-size:12.5px;margin-top:5px">${left>0?left.toLocaleString()+" ml to go":left<0?"Target reached, "+(-left).toLocaleString()+" ml over":"Target reached"}</div>
    <div class="wq">${[250,500,750,1000].map(v=>`<button class="btn" data-fa="water" data-v="${v}">+${v.toLocaleString()} ml</button>`).join("")}</div>
-   <div class="wadd"><input id="wIn" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Amount in ml, e.g. 650" aria-label="Water amount in millilitres"><button class="btn acc" data-fa="wadd">Add Water</button></div>`;
+   <div class="wadd"><input id="wIn" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="ml, e.g. 650" aria-label="Water amount in millilitres"><button class="btn acc" data-fa="wadd">Add Water</button></div>`;
   h+=[...list].reverse().map(x=>wEdit===x.id?`<div class="went"><input id="wEd" type="text" inputmode="numeric" autocomplete="off" maxlength="6" value="${x.ml}" aria-label="Edit amount in millilitres"><button class="btn sm acc" data-fa="wsave" data-id="${esc(x.id)}">Save</button><button class="btn sm" data-fa="wcancel">Cancel</button></div>`
     :`<div class="went"><span><b>${x.ml.toLocaleString()} ml</b> <span class="mut">${x.at?new Date(x.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):"earlier total"}</span></span><button class="btn sm" data-fa="wedit" data-id="${esc(x.id)}" aria-label="Edit ${x.ml} ml">Edit</button><button class="btn sm ghost" data-fa="wdel" data-id="${esc(x.id)}" aria-label="Delete ${x.ml} ml">Delete</button></div>`).join("");
   if(wUndo&&wUndo.dt===dt)h+=`<div class="went"><button class="btn sm" data-fa="wundo">Undo last ${wUndo.label}</button></div>`;
@@ -1263,10 +1307,10 @@ function openAdd(meal,tab){
 }
 function renderAddBody(){
   const el=$("#addBody");if(!el)return;const tab=addCtx.tab;stopScan();
-  if(tab==="search"){el.innerHTML=`<input id="fq" type="search" autocomplete="off" placeholder="Search foods, e.g. chicken, rice, Weet-Bix" class="fin"><div id="fres"></div>`;fsearch("");setTimeout(()=>{const q=$("#fq");q&&q.focus({preventScroll:true})},50)}
+  if(tab==="search"){el.innerHTML=`<input id="fq" type="search" autocomplete="off" placeholder="Search foods, e.g. chicken" class="fin"><div id="fres"></div>`;fsearch("");setTimeout(()=>{const q=$("#fq");q&&q.focus({preventScroll:true})},50)}
   else if(tab==="scan"){el.innerHTML=`<div id="scanBox"><p class="mut" style="margin:4px 0 8px">Point your camera at the barcode on the pack.</p><button class="btn acc" style="width:100%;min-height:48px" data-fa="scanstart">Start camera</button>
     <label class="btn" style="display:flex;justify-content:center;align-items:center;margin-top:8px;min-height:44px">Take a photo of the barcode<input type="file" id="scanPhoto" accept="image/*" capture="environment" hidden></label></div>
-    <div style="display:flex;gap:6px;margin-top:10px"><input id="bcIn" class="fin" style="flex:1;margin:0" inputmode="numeric" autocomplete="off" placeholder="Or type the barcode number"><button class="btn" data-fa="bclookup">Look up</button></div><div id="scanMsg" class="mut" style="font-size:13px;margin-top:8px"></div>`}
+    <div style="display:flex;gap:6px;margin-top:10px"><input id="bcIn" class="fin" style="flex:1;margin:0" inputmode="numeric" autocomplete="off" placeholder="Barcode number"><button class="btn" data-fa="bclookup">Look up</button></div><div id="scanMsg" class="mut" style="font-size:13px;margin-top:8px"></div>`}
   else if(tab==="quick"){el.innerHTML=`<p class="mut" style="margin:4px 0 6px">For a meal out or anything you can't find: just the numbers.</p><div class="fgrid"><label class="field"><span>Calories (kcal)</span><input id="qk" inputmode="numeric"></label><label class="field"><span>Protein (g)</span><input id="qp" inputmode="decimal"></label><label class="field"><span>Carbs (g)</span><input id="qc" inputmode="decimal"></label><label class="field"><span>Fat (g)</span><input id="qf" inputmode="decimal"></label></div><label class="field"><span>Name (optional)</span><input id="qn" maxlength="60" placeholder="e.g. Dinner out"></label><button class="btn acc" style="width:100%;min-height:48px" data-fa="quickgo">Add</button>`}
   else {el.innerHTML=createHTML({})}
 }
@@ -1484,7 +1528,7 @@ if("serviceWorker" in navigator&&window.isSecureContext){navigator.serviceWorker
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // helpers shared with cookbook.js
 window.H12={ui,$,esc,num,today,parseD,busy,saveUI,r1,fmonth,MEALS,DAYS,WEEKS,SFULL,DOWL};
-addEventListener("resize",()=>{if((ui.tab==="prog"||ui.tab==="body")&&!busy())render()});
+let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth===lastW)return;lastW=innerWidth;if((ui.tab==="prog"||ui.tab==="body")&&!busy())render()});
 }
 </script>
 <script src="meal-planner.js"></script>

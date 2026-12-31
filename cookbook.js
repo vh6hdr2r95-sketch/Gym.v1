@@ -125,7 +125,7 @@ function listHTML(){
 }
 const nFl=()=>Object.values(fl).filter(Boolean).length;
 function cook(){
-  return `<input class="fin" id="cq" type="search" placeholder="Search recipes, ingredients or creators" aria-label="Search recipes" value="${esc(q)}">
+  return `<input class="fin" id="cq" type="search" placeholder="Search recipes or creators" aria-label="Search recipes" value="${esc(q)}">
    <div class="cchips" role="group" aria-label="Categories">${CHIPS.map(([k,n])=>`<button class="chip" data-cb="cat" data-v="${k}" aria-pressed="${k===cat}">${n}</button>`).join("")}</div>
    <div class="cacts" style="margin:8px 0">${`<button class="btn sm" data-cb="filters">Filters${nFl()?` (${nFl()})`:""}</button>${nFl()?'<button class="btn sm ghost" data-cb="fclear">Clear</button>':""}<button class="btn sm" data-cb="selon" aria-pressed="${selOn}">${selOn?"Cancel select":"Select several"}</button><button class="btn sm" data-cb="import">Import Recipe</button>`}</div>
    ${selOn?`<div class="cselbar"><b id="cseln">${sel.size} selected</b><button class="btn sm acc" data-cb="selgo">Optimise together</button></div>`:""}<div id="clist">${listHTML()}</div>${info()}`;

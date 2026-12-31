@@ -1,11 +1,11 @@
 // Keeps the gym app working with no internet. Bump VERSION when the app changes.
-const VERSION = "h12-offline-2026-12-31-a";
+const VERSION = "h12-offline-2026-12-31-b";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./zxing.min.js",
   "./meal-planner.js", "./cookbook.js", "./health.js", "./recipes.json", "./ingredients.json", "./creators.json", "./sources.json"];
 const COOKBOOK = "h12-cookbook"; // newest downloaded recipe database, kept across app updates
 const DATA = /\/(recipes|ingredients|creators|sources)\.json$/;
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== COOKBOOK).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -18,7 +18,7 @@ self.addEventListener("fetch", e => {
   if (url.origin !== location.origin && !fonts) return;
   // the page itself: try the network for updates, fall back to the saved copy offline
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(VERSION).then(x => x.put("./index.html", c)); return r; })
+    e.respondWith(fetch(req.url, { cache: "no-cache" }).then(r => { if (r.ok) { const c = r.clone(); caches.open(VERSION).then(x => x.put("./index.html", c)); } return r; })
       .catch(() => caches.match("./index.html")));
     return;
   }
@@ -32,7 +32,7 @@ self.addEventListener("fetch", e => {
   }
   // everything else (icons, fonts): saved copy first, refresh in the background
   e.respondWith(caches.match(req).then(hit => {
-    const net = fetch(req).then(r => { if (r && (r.ok || r.type === "opaque")) { const c = r.clone(); caches.open(VERSION).then(x => x.put(req, c)); } return r; }).catch(() => hit);
+    const net = fetch(req, url.origin === location.origin ? { cache: "no-cache" } : {}).then(r => { if (r && (r.ok || r.type === "opaque")) { const c = r.clone(); caches.open(VERSION).then(x => x.put(req, c)); } return r; }).catch(() => hit);
     return hit || net;
   }));
 });
