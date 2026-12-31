@@ -1057,7 +1057,7 @@ addEventListener("pointerup",e=>{if(!pdCk)return;const p=pdCk;pdCk=null;if(Math.
 addEventListener("pointercancel",()=>{pdCk=null},true);
 
 /* ---- diagnostics: errors are kept in your own private record so Claude can read them ---- */
-const APPV="h12-offline-2026-12-31-b";let diagQ=[],diagT=null,diagN=0;
+const APPV="h12-offline-2026-12-31-c";let diagQ=[],diagT=null,diagN=0;
 function diag(k,m){try{if(diagN++>80)return;diagQ.push({k,m:String(m).slice(0,600),at:Date.now(),v:APPV});clearTimeout(diagT);diagT=setTimeout(sendDiag,2000)}catch(e){}}
 async function sendDiag(){
   if(mode!=="db"||!db||!diagQ.length)return;
@@ -1116,11 +1116,11 @@ document.addEventListener("change",e=>{
   else if(t.id==="start"&&t.value){D("meta").start=t.value;touch("meta");ui.week=curWeek();saveUI();toast("Program dates updated")}
   else if(t.id==="barW"){D("meta").bar=+t.value;touch("meta")}
   else if(t.id==="bwDate"){const B=D("body").e,v=B[t.value];const i=$("#bwIn");i.value=v!=null?fmtKg(v):"";$('[data-act="bwsave"]').textContent=v!=null?"Update":"Save"}
-  else if(t.id==="restore"&&t.files&&t.files[0]){const f=t.files[0];f.text().then(txt=>{let j;try{j=JSON.parse(txt)}catch(_){toast("That file isn't a backup");return}if(!j||j.app!=="h8"||!j.docs){toast("That file isn't a backup from this app");return}
+  else if((t.id==="restore"||t.id==="nrestore")&&t.files&&t.files[0]){const f=t.files[0];f.text().then(txt=>{let j;try{j=JSON.parse(txt)}catch(_){toast("That file isn't a backup");return}if(!j||j.app!=="h8"||!j.docs){toast("That file isn't a backup from this app");return}
     sheet(`<h3>Restore backup?</h3><p>This replaces everything logged in the app with the backup from ${esc(j.saved?new Date(j.saved).toLocaleString():"that file")}.</p><button class="btn acc" style="width:100%;min-height:48px" data-act="restorego">Replace with backup</button>`);restoreData=j.docs;restoreHealth=j.health}).catch(()=>toast("Couldn't read that file"))}
 });
 let restoreData=null,restoreHealth=null;
-document.addEventListener("click",e=>{const a=e.target.closest('[data-act="restorego"]');if(!a||!restoreData)return;for(let n=1;n<=NW;n++){docs["w"+n]={t:0,s:{}};touch("w"+n)}Object.keys(restoreData).forEach(k=>{if(/^(meta|body|foods|old8|xnotes|cook|w([1-9]|1[0-2])|f\d{4}-\d{2})$/.test(k)&&restoreData[k]&&typeof restoreData[k]==="object"){docs[k]=restoreData[k];if(!KEYS.includes(k))KEYS.push(k);touch(k)}});restoreData=null;if(restoreHealth&&window.HL)HL.restore(restoreHealth);restoreHealth=null;migrate();ensureStart();pickOpen();closeSheet();render();toast("Backup restored")});
+document.addEventListener("click",e=>{const a=e.target.closest('[data-act="restorego"]');if(!a||!restoreData)return;for(let n=1;n<=NW;n++){docs["w"+n]={t:0,s:{}};touch("w"+n)}Object.keys(restoreData).forEach(k=>{if(/^(meta|body|foods|old8|xnotes|cook|w([1-9]|1[0-2])|f\d{4}-\d{2})$/.test(k)&&restoreData[k]&&typeof restoreData[k]==="object"){docs[k]=restoreData[k];if(!KEYS.includes(k))KEYS.push(k);touch(k)}});restoreData=null;if(restoreHealth&&window.HL)HL.restore(restoreHealth);restoreHealth=null;migrate();ensureStart();pickOpen();closeSheet();render();toast("Backup restored");if(window.HL&&HL.restored)HL.restored()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet").classList.contains("on"))closeSheet();if(e.key==="Enter"&&e.target.id==="swCustom"){e.preventDefault();$('[data-act="swapcustom"]').click()}if(e.key==="Enter"&&e.target.id==="bwIn"){e.preventDefault();$('[data-act="bwsave"]').click()}});
 
 async function exportFile(kind){
@@ -1132,6 +1132,7 @@ async function exportFile(kind){
     rows.push([]);rows.push(["date","bodyweight_kg"]);Object.keys(D("body").e).sort().forEach(dt=>rows.push([dt,D("body").e[dt]]));
     data=rows.map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(",")).join("\n");filename="hypertrophy-12-log.csv"}
   else{data=JSON.stringify({app:"h8",saved:Date.now(),docs,...(window.HL?HL.backup():{})},null,1);filename="hypertrophy-12-backup.json"}
+  if(window.HL&&HL.native){try{const x=await HL.share(filename,data);if(x.done){if(kind==="backup")try{localStorage.setItem("h8-lastbackup",String(Date.now()))}catch(e){}toast("Saved "+filename)}}catch(e){toast("Saving didn’t go through")}return}
   let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use("downloads")}catch(_){}
   if(dl){try{await dl.save({filename,data});toast("Saved "+filename);return}catch(err){}}
   try{const blob=new Blob([data],{type:kind==="csv"?"text/csv":"application/json"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
