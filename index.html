@@ -1059,7 +1059,7 @@ addEventListener("pointerup",e=>{if(!pdCk)return;const p=pdCk;pdCk=null;if(Math.
 addEventListener("pointercancel",()=>{pdCk=null},true);
 
 /* ---- diagnostics: errors are kept in your own private record so Claude can read them ---- */
-const APPV="h12-offline-2026-12-31-e";let diagQ=[],diagT=null,diagN=0;
+const APPV="h12-offline-2026-12-31-f";let diagQ=[],diagT=null,diagN=0;
 function diag(k,m){try{if(diagN++>80)return;diagQ.push({k,m:String(m).slice(0,600),at:Date.now(),v:APPV});clearTimeout(diagT);diagT=setTimeout(sendDiag,2000)}catch(e){}}
 async function sendDiag(){
   if(mode!=="db"||!db||!diagQ.length)return;
@@ -1540,6 +1540,7 @@ let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth===lastW)return
 <script src="cookbook.js"></script>
 <script src="energy.js"></script>
 <script src="native-health.js"></script>
+<script src="cloud.js"></script>
 <script src="health.js"></script>
 <script src="recovery.js"></script>
 </body>

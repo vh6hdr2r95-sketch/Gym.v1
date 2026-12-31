@@ -38,7 +38,7 @@ function head(){
   return `<section class="hero"><div class="cth"><div class="blk">HEALTH & RECOVERY</div><span class="hstat" data-hst>${K.native?K.statHTML():on?K.statHTML():any?"By hand":"Not connected"}</span></div>
   <h2 style="font-size:24px">${parseD(today()).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})}</h2>
   <p class="mut" style="margin:4px 0 10px;font-size:13px">${last?`Last successful sync: <b style="color:var(--ink)">${last}</b>`:K.andWeb?"This web version uses readings you enter by hand.":"Nothing synced yet. You can connect, or enter readings by hand."}</p>
-  ${er?`<p class="verdict" role="alert">${esc(er)}</p>`:""}${on?`<div class="cacts">${K.syncBtn()}${B("man","Enter by hand")}</div>`:K.connBtn()}</section>`}
+  ${er?`<p class="verdict" role="alert">${esc(er)}</p>`:""}${on?`<div class="cacts">${K.syncBtn()}${B("man","Enter by hand")}</div>`:K.connBtn()}${!K.native&&!K.andWeb&&!K.cloud()?`<div style="margin-top:6px">${B("cloud","Set up automatic sync","sm")}</div>`:""}</section>`}
 function stepCard(){
   const t=today(),o=days()[t]||{},g=K.goalOf(t),s=o.st,p=s!=null?s/g:0;
   return `<section class="card hgap"><div class="cth"><h3>Steps</h3>${tag(prov(t,"st"))}</div><div class="rbig"><b>${s==null?"–":n0(s)}</b><span>of ${n0(g)}${s!=null?` · ${Math.floor(p*100)}%`:""}</span></div>${bar(p)}
@@ -114,7 +114,7 @@ function history(){
 function view(){
   fresh();const x=est();
   return head()+K.readyCard()+stepCard()+sleepCard()+`<div class="hmet">${vital("rhr","Resting heart rate")}${vital("hrv",`HRV (${K.hrvKind})`)}</div>`+energyCard(x)+balanceCard(today(),x)+history()
-  +`<p class="mut rlegend">${tag("m")} read by your phone or watch. ${tag("i")} from a Shortcut or export file. ${tag("h")} typed in by you. ${tag("e")} worked out by this app. Missing readings show as “–” and are never filled in. Everything stays on this phone. This isn’t medical advice.</p>`}
+  +`<p class="mut rlegend">${tag("m")} read by your phone or watch. ${tag("i")} from a Shortcut or export file. ${tag("h")} typed in by you. ${tag("e")} worked out by this app. Missing readings show as “–” and are never filled in. ${K.cloud()?"Synced readings pass through your private GitHub repository, which is cleared after each sync.":"Everything stays on this phone."} This isn’t medical advice.</p>`}
 function food(dt){if(dt>today())return "";try{fresh();return balanceCard(dt,est())}catch(e){return ""}}
 
 /* ---------- sheets ---------- */

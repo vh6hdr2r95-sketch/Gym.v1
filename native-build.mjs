@@ -16,7 +16,7 @@ function put(file, find, make, done) { // edits a generated file once, and stops
 }
 
 /* 1. website -> www */
-const WEB = ["index.html", "manifest.webmanifest", "zxing.min.js", "energy.js", "native-health.js", "health.js", "recovery.js", "meal-planner.js", "cuisines.js", "cookbook.js", "recipes.json", "ingredients.json", "creators.json", "sources.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
+const WEB = ["index.html", "manifest.webmanifest", "zxing.min.js", "energy.js", "native-health.js", "cloud.js", "health.js", "recovery.js", "meal-planner.js", "cuisines.js", "cookbook.js", "recipes.json", "ingredients.json", "creators.json", "sources.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 fs.rmSync("www", { recursive: true, force: true }); fs.mkdirSync("www");
 WEB.forEach(f => fs.copyFileSync(f, "www/" + f));
 let repo = process.env.GITHUB_REPOSITORY || "";

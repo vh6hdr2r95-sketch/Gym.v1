@@ -250,12 +250,15 @@ if(typeof window!=="undefined"&&window.H12)(function(){
 "use strict";
 const H=window.HealthData,{ui,$,esc,num,today,parseD,busy,saveUI,DAYS,WEEKS,SFULL,DOWL}=window.H12,{METRICS,shift,slept}=H;
 const LS="h12-health",PEND="h12-health-pending",SC="H12 Health",HDAYS=400;
-const CFG0={goalT:10000,goalR:10000,sleep:480,wakeT:"",wakeR:"",wind:15,extra:15,auto:false,bak:false,hide:[],prio:[]};
+const EXTRA=["ex","rr","ox","vo","bf","wo"]; // not used by the Recovery screen, so not kept unless switched on in Settings > What to import
+const CFG0={goalT:10000,goalR:10000,sleep:480,wakeT:"",wakeR:"",wind:15,extra:15,auto:false,bak:false,hide:[...EXTRA],prio:[]};
 const blank=()=>({v:1,on:false,last:0,via:"",cfg:{...CFG0},days:{},seg:{},wo:[],src:{}});
 let st=blank();
 const load=()=>{try{const x=JSON.parse(localStorage.getItem(LS)||"null");if(x&&x.v===1)st={...blank(),...x,cfg:{...CFG0,...x.cfg}}}catch(e){}};load();
+function trim(){if(st.trim)return;st.trim=1;cfg().hide=[...new Set([...(cfg().hide||[]),...EXTRA])];for(const d in st.days){const o=st.days[d];EXTRA.forEach(k=>{delete o[k];if(o.q)delete o.q[k];if(o.o)delete o.o[k]})}st.wo=[];for(const s in st.src)st.src[s].m=st.src[s].m.filter(k=>!EXTRA.includes(k)&&k!=="hr");if(Object.keys(st.days).length)save()}
 function save(){try{localStorage.setItem(LS,JSON.stringify(st));return true}catch(e){toast("Your phone's storage for this app is full");return false}}
-const cfg=()=>st.cfg,n0=x=>Math.round(x).toLocaleString();
+const cfg=()=>st.cfg;trim();
+const n0=x=>Math.round(x).toLocaleString();
 const hm=m=>{m=Math.round(m);return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"")};
 const hs=m=>{m=Math.round(m);return Math.floor(m/60)+"h "+m%60+"m"};
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}),clockM=m=>{m=((Math.round(m)%1440)+1440)%1440;return clock(new Date(2026,0,1,Math.floor(m/60),m%60))};
@@ -276,15 +279,16 @@ const HN=droid||andWeb?"Health Connect":"Apple Health",hx=t=>droid?String(t).rep
 const sheet=h=>window.sheet(hx(h)),toast=t=>window.toast(hx(t));
 const send=(cmd,a)=>CAP?CAP.call(cmd,a).catch(e=>{throw {code:e&&ERR[e.code]?e.code:"failed",msg:e&&(e.msg||e.message)}}):NB.postMessage({cmd,...a}).then(r=>JSON.parse(r));
 const call=(cmd,a,ms=20000)=>{let t;return Promise.race([send(cmd,a),new Promise((_,no)=>{t=setTimeout(()=>no({code:"timeout"}),ms)})]).then(o=>{if(o.err)throw {code:o.err,msg:o.msg};return o},e=>{throw e&&e.code?e:{code:"failed",msg:String(e&&e.message||e)}}).finally(()=>clearTimeout(t))};
-const ERR={auth:"Hypertrophy 12 doesn’t have permission to read Apple Health yet. Tap Allow access.",locked:"Apple Health is locked while your phone is locked. Unlock it, then tap Sync Now.",unavailable:droid?"Health Connect isn’t ready on this phone. Install or update it from the Play Store, then try again.":"Apple Health isn’t available on this device.",timeout:"Apple Health took too long to answer. Tap Sync Now to try again.",storage:"This app’s storage is full, so the new readings weren’t saved."};
+const ERR={auth:"Hypertrophy 12 doesn’t have permission to read Apple Health yet. Tap Allow access.",locked:"Apple Health is locked while your phone is locked. Unlock it, then tap Sync Now.",unavailable:droid?"Health Connect isn’t ready on this phone. Install or update it from the Play Store, then try again.":"Apple Health isn’t available on this device.",timeout:"Apple Health took too long to answer. Tap Sync Now to try again.",ckey:"GitHub didn’t accept the access key. It may have expired. Make a new one and set up automatic sync again.",cperm:"That key can’t do this. Give it Contents: Read and write for your private repository.",crepo:"GitHub can’t find that repository with this key. Check the name and that the key includes it.",cempty:"That repository is empty. Add a README file to it, then try again.",cpublic:"That repository is public, so nothing was synced. Make it private first.",cused:"That repository has other files in it. Automatic sync clears its repository, so make a new empty one just for this.",cname:"Enter the repository as username/name.",ckind:"Use a fine-grained key. It starts with github_pat_.",cbusy:"GitHub is asking for a short break. Try again in a few minutes.",coff:"Couldn’t reach GitHub. Check your internet, then try again.",cfail:"GitHub had a problem. Try again in a few minutes.",cbad:"The last upload couldn’t be read. Check that the Shortcut uploads the Base64 Encoded text.",storage:"This app’s storage is full, so the new readings weren’t saved."};
 let syncing=false,nerr=null,expires=null,tried=0;
-const connected=()=>native?st.on&&st.via==="native":st.on;
-const stat=()=>!native?(st.on?["on",`Connected by ${st.via==="file"?"export file":"Shortcut"}`]:["","Not connected"]):syncing?["on busy","Syncing…"]:nerr?["bad",nerr.code==="auth"?"Permission needed":"Sync failed"]:connected()?["on","Connected"]:["","Not connected"];
+const cloud=()=>!native&&!!window.H12Cloud&&H12Cloud.on();
+const connected=()=>native?st.on&&st.via==="native":st.on||cloud();
+const stat=()=>!native&&!cloud()?(st.on?["on",`Connected by ${st.via==="file"?"export file":"Shortcut"}`]:["","Not connected"]):syncing?["on busy","Syncing…"]:nerr?["bad",nerr.code==="auth"?"Permission needed":"Sync failed"]:connected()?["on","Connected"]:["","Not connected"];
 const statHTML=()=>{const [c,t]=stat();return `<span class="hdot ${c}"></span>${t}`};
 const lastTxt=()=>!st.last?"":native?`Last sync ${ago(st.last)}.`:`Synced ${ago(st.last)}.`;
-const syncBtn=(c="acc")=>`<button class="btn ${c} hsync" data-hl="sync" ${syncing?"disabled":""}>${syncing?'<i class="hspin"></i>Syncing…':native?"Sync Now":"Sync with Shortcuts"}</button>`;
+const syncBtn=(c="acc")=>`<button class="btn ${c} hsync" data-hl="sync" ${syncing?"disabled":""}>${syncing?'<i class="hspin"></i>Syncing…':native||cloud()?"Sync Now":"Sync with Shortcuts"}</button>`;
 // changes only the status text and buttons, so a sync never closes or moves what you're looking at
-function paint(){document.querySelectorAll("[data-hst]").forEach(e=>e.innerHTML=statHTML());document.querySelectorAll(".hsync").forEach(b=>{b.disabled=syncing;b.innerHTML=syncing?'<i class="hspin"></i>Syncing…':native?"Sync Now":"Sync with Shortcuts"});const x=$("#herr");if(x){x.textContent=nerr?hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Now to try again."):"";x.hidden=!nerr}}
+function paint(){document.querySelectorAll("[data-hst]").forEach(e=>e.innerHTML=statHTML());document.querySelectorAll(".hsync").forEach(b=>{b.disabled=syncing;b.innerHTML=syncing?'<i class="hspin"></i>Syncing…':native||cloud()?"Sync Now":"Sync with Shortcuts"});const x=$("#herr");if(x){x.textContent=nerr?hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Now to try again."):"";x.hidden=!nerr}}
 async function nsync(manual){
   if(!native||syncing||!connected()||(!manual&&Date.now()-tried<30000))return false;
   syncing=true;tried=Date.now();paint();let ok=false;
@@ -297,6 +301,21 @@ async function nsync(manual){
     if(manual)toast(st.none?"No readings came through":"Apple Health is up to date")
   }catch(e){nerr=e&&e.code?e:{code:"failed"};if(manual)toast("Sync didn’t finish")}
   syncing=false;if(ui.tab==="prog"&&nerr&&nerr.code==="auth")softRender();paint();return ok}
+// automatic sync: collect what the Shortcut uploaded, store it, then clear the private repository
+async function cloudSync(manual){
+  if(!cloud()||syncing||(!manual&&(Date.now()-tried<50000||!navigator.onLine)))return;
+  syncing=true;tried=Date.now();paint();let got=0,bad=0;
+  try{const p=await H12Cloud.pull();if(p.files.length){const before=JSON.stringify(st);let at=0;
+      for(const f of p.files){const r=H.readText(f.text);if(!r.ok){bad++;continue}
+        const m=f.name.match(/(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)/),t=m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime():Date.now(),now=Math.min(t,Date.now());
+        if(Object.keys(H.commit(st,r.c,{partial:true,now})).length){got++;at=Math.max(at,now)}}
+      if(got){st.on=true;st.via="shortcut";st.last=Math.max(st.last||0,at);const d=today();if(st.days[d]&&!st.days[d].g)st.days[d].g=isTrain(d)?cfg().goalT:cfg().goalR;if(!save()){st=JSON.parse(before);throw {code:"storage"}}}
+      if(got||bad)try{await H12Cloud.wipe(p)}catch(e){}}
+    nerr=bad&&!got?{code:"cbad"}:null}
+  catch(e){nerr=e&&ERR[e.code]?e:{code:"cfail"};if(nerr.code==="coff"&&!manual)nerr=null}
+  syncing=false;if(ui.tab==="prog"||(got&&ui.tab==="food"))softRender();paint();
+  if(manual)toast(nerr?"Sync didn’t finish":got?"New readings added":"No new readings yet. Run the Shortcut first")}
+setInterval(()=>{if(ui.tab==="prog"&&document.visibilityState==="visible")cloudSync()},60000);
 function softRender(){if(busy()||$("#sheet").classList.contains("on")){laterRender();return}keepScroll()}
 async function connect(){
   try{await call("authorize",{},600000)}catch(e){nerr=e;toast(e.code==="unavailable"?"Apple Health isn’t available here":"Permission wasn’t completed");paint();return}
@@ -404,12 +423,12 @@ function connCard(){
     <p class="mut" style="font-size:12.5px;margin:10px 0 0">Read-only. Your readings stay on this phone and work offline.</p>
     ${left<31?`<p class="${left<2?"verdict":"mut"}" style="font-size:12.5px;margin:10px 0 0">This install works until <b>${esc(dn(H.ymd(ex)))}, ${clock(ex)}</b>. Before then, connect to your Mac and press Run in Xcode. Your data stays.</p>`:""}</section>`}
   if(andWeb)return `<section class="card hgap"><h3>Health data on Android</h3><p style="margin:4px 0 10px">A website can’t read Health Connect. Here you can enter readings by hand. The installed Android app syncs by itself.</p>${B("man","Enter by hand","acc cbig")}<p class="mut" style="font-size:12.5px;margin:0">Everything stays on this phone.</p></section>`;
-  const s=st.on?`<span class="hdot on"></span>Connected by ${st.via==="file"?"export file":"Shortcut"}`:`<span class="hdot"></span>Not connected`;
+  const s=connected()?`<span class="hdot on"></span>${cloud()?"Automatic sync on":`Connected by ${st.via==="file"?"export file":"Shortcut"}`}`:`<span class="hdot"></span>Not connected`;
   return `<section class="card hgap"><div class="cth"><h3>Apple Health</h3><span class="hstat">${s}</span></div>
-  ${st.on?`<p class="mut" style="margin:4px 0 10px">Last sync ${ago(st.last)}. Newest reading from ${dn(Object.keys(st.days).sort().pop()||today())}.</p><div class="cacts">${syncBtn()}${B("paste","Paste data")}${B("guide","Shortcut setup","ghost")}</div>`
+  ${connected()?`<p class="mut" style="margin:4px 0 10px">${st.last?"Last sync "+ago(st.last):"Nothing synced yet"}. Newest reading from ${dn(Object.keys(st.days).sort().pop()||today())}.</p><div class="cacts">${syncBtn()}${B("paste","Paste data")}${B("guide","Shortcut setup","ghost")}</div>`
   :`<p style="margin:4px 0 10px">Your iPhone, Apple Watch and AirPods already save to Apple Health. One shortcut brings those readings here, so there’s nothing to pair.</p>${B("guide","Connect Apple Health","acc cbig")}`}
-  ${B("man","Enter by hand","cbig")}<label class="btn cbig hfile">Import a Health export file<input type="file" id="hfile" accept=".zip,.xml,.txt,application/zip,text/xml,text/plain" hidden></label>
-  <p class="mut" style="font-size:12.5px;margin:0">Everything stays on this phone. It’s read-only: this app never writes to Apple Health. A web app can’t read Apple Health by itself, so syncing here goes through Shortcuts. The iPhone app syncs without leaving.</p></section>`}
+  ${B("cloud",cloud()?"Automatic sync settings":"Set up automatic sync","cbig")}${B("man","Enter by hand","cbig")}<label class="btn cbig hfile">Import a Health export file<input type="file" id="hfile" accept=".zip,.xml,.txt,application/zip,text/xml,text/plain" hidden></label>
+  <p class="mut" style="font-size:12.5px;margin:0">${cloud()?"Readings pass through your private GitHub repository, which is cleared after each sync.":"Everything stays on this phone."} It’s read-only: this app never writes to Apple Health.</p></section>`}
 function healthView(){
   let h=connCard();const ks=Object.keys(METRICS).filter(k=>latest(k));
   if(ks.length){const sel=ks.includes(ui.hsel)?ui.hsel:"";
@@ -436,6 +455,7 @@ const order=s=>{const i=cfg().prio.indexOf(s);return i<0?50+(st.src[s].k??2):i};
 
 /* ---------- setup guide ---------- */
 const BLOCKS=[["#steps","Steps","Steps"],["#sleep","Sleep","Sleep (Sleep Analysis)"],["#hrv","Heart rate variability","Heart Rate Variability"],["#resting hr","Resting heart rate","Resting Heart Rate"],["#distance","Distance","Walking + Running Distance, unit km"],["#active","Active energy","Active Energy, unit kcal"],["#resting energy","Resting energy","Resting Energy, unit kcal"],["#exercise","Exercise minutes","Exercise Minutes, unit min"],["#weight","Body weight","Weight, unit kg"],["#body fat","Body fat","Body Fat Percentage"],["#respiratory","Respiratory rate","Respiratory Rate"],["#oxygen","Blood oxygen","Blood Oxygen (Oxygen Saturation)"],["#vo2","VO₂ max","Cardio Fitness (VO₂ Max)"],["#workouts","Workouts","Workouts: use Type instead of Value"],["#heart rate","Workout heart rate","Heart Rate, last 1 day only (large)"]];
+const KEEP=["#steps","#sleep","#hrv","#resting hr","#distance","#active","#resting energy","#weight"]; // everything the Recovery screen uses
 const tpl=h=>h+"\n\n=\n\n=\n\n=\n";
 const v=t=>`<em class="hvar">${t}</em>`;
 function guide(){sheet(`<h3>Connect Apple Health</h3><p class="mut" style="margin:0 0 6px">You build one shortcut, once. Start with Steps, test it, then add the rest. Wording can differ slightly between iOS versions.</p>
@@ -454,9 +474,21 @@ ${v("Health Samples → Source")}</pre>For each green line, insert the <b>Health
 <div class="fsec">4. Finish it</div><ol class="cmet"><li>Add another <b>Text</b> holding only the <b>H12</b> variable.</li><li>Add <b>Copy to Clipboard</b>.</li><li>Optional: add <b>Open URLs</b> with this link, to jump back here by itself. It works on some iOS versions only, so remove it if it opens nothing.${copyRow("webapp://"+location.host+location.pathname.replace(/index\.html$/,""))}</li></ol>
 <div class="fsec">5. Test it</div><p>Tap below. Allow Health access when iOS asks, come back here, then tap <b>Paste health data</b>.</p>${B("sync","Test the shortcut","acc cbig")}
 <div class="fsec">6. Add more readings</div><p>For each one, repeat step 3 above the final Text. Change the Type and the first line. Add Sleep next, then HRV and Resting heart rate, which the readiness score uses.</p>
-<table class="tbl"><thead><tr><th>Type in Find Health Samples</th><th>First line</th></tr></thead><tbody>${BLOCKS.map(([h,,t])=>`<tr><td>${esc(t)}</td><td>${B("copy",esc(h),"sm",`data-c="${esc(tpl(h))}" aria-label="Copy layout for ${esc(h)}"`)}</td></tr>`).join("")}</tbody></table>
+<table class="tbl"><thead><tr><th>Type in Find Health Samples</th><th>First line</th></tr></thead><tbody>${BLOCKS.filter(([h])=>KEEP.includes(h)).map(([h,,t])=>`<tr><td>${esc(t)}</td><td>${B("copy",esc(h),"sm",`data-c="${esc(tpl(h))}" aria-label="Copy layout for ${esc(h)}"`)}</td></tr>`).join("")}</tbody></table>
 <p class="mut" style="font-size:13px">Your watch and phone may both record steps. That’s expected: this app removes the overlap. If a value is missing, open Settings → Apps → Health → Data Access & Devices → Shortcuts.</p>
 <div class="fsec">No shortcut? Use the export file</div><p>In the <b>Health</b> app tap your picture, then <b>Export All Health Data</b>. Save the zip to Files and import it in Progress → Health. It’s also the best way to load your past year.</p>`)}
+function cloudSheet(){
+  const on=cloud(),r=on?H12Cloud.repo():"";
+  sheet(`<h3>Automatic sync</h3>${on?`<p>On, using <b>${esc(r)}</b>. New readings load when you open the app.</p>${B("cloudoff","Turn off automatic sync","sm ghost")}`:`<p>Your Shortcut saves readings to a <b>private</b> GitHub repository. This app collects them when you open it, then clears the repository. You need the ${esc(SC)} shortcut first. ${B("guide","Make the shortcut","sm")}</p>`}
+  <div class="fsec">1. Make a private repository</div><p><a href="https://github.com/new?name=gym-health&visibility=private" target="_blank" rel="noopener">Open GitHub</a>. Name it <b>gym-health</b>, choose <b>Private</b> and turn on <b>Add README</b>. Don’t use your app’s repository, which is public.</p>
+  <div class="fsec">2. Make a key for it</div><p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Open the key page</a>. Choose <b>Only select repositories</b> and pick <b>gym-health</b>. Under Permissions add <b>Contents</b>, set to <b>Read and write</b>. Generate it and copy it now, as GitHub shows it once.</p>
+  <div class="fsec">3. Connect this app</div><label class="field"><span>Repository</span><input id="cl_r" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="username/gym-health" value="${esc(r||(/\.github\.io$/.test(location.hostname)?location.hostname.split(".")[0]+"/gym-health":""))}"></label><label class="field"><span>Key</span><input id="cl_k" type="password" autocomplete="off" placeholder="github_pat_…"></label>${B("cloudgo","Connect","acc cbig")}<p id="cl_m" class="mut" role="alert"></p><p class="mut" style="font-size:12.5px">The key is kept in this app only and is never in your backups. Don’t share it, or the shortcut once the key is in it.</p>
+  <div class="fsec">4. Change the shortcut’s ending</div><p>In <b>${esc(SC)}</b>, delete <b>Copy to Clipboard</b> and <b>Open URLs</b> from the end. After the last Text, add:</p><ol class="cmet"><li><b>Base64 Encode</b>. Input: that Text. Open its options and set Line Breaks to <b>None</b>.</li>
+  <li><b>Get Contents of URL</b>. Paste this address, then swap DATE for the <b>Current Date</b> variable:${copyRow("https://api.github.com/repos/"+(r||(/\.github\.io$/.test(location.hostname)?location.hostname.split(".")[0]:"USERNAME")+"/gym-health")+"/contents/h12-DATE.txt")}Tap Current Date, set Date Format to <b>Custom</b> and use:${copyRow("yyyy-MM-dd-HHmmss")}</li>
+  <li>Open its options. Method: <b>PUT</b>. Add a header named <b>Authorization</b> with the text <b>Bearer</b>, a space, then your key.</li><li>Request Body: <b>JSON</b>. Add a Text field <b>message</b> containing <b>sync</b>. Add a Text field <b>content</b> containing the <b>Base64 Encoded</b> variable.</li><li>Run it once, come back here and tap <b>Sync Now</b>.</li></ol>
+  <div class="fsec">5. Make it run by itself</div><p>In Shortcuts open <b>Automation → + → App</b>. Pick an app you open a few times a day, choose <b>Is Opened</b> and <b>Run Immediately</b>, then select <b>${esc(SC)}</b>. A set time also works, but only if your iPhone is unlocked then, because Apple Health is locked with it.</p>`)}
+async function cloudGo(){const m=$("#cl_m"),b=document.querySelector('[data-hl="cloudgo"]');m.textContent="Checking…";b.disabled=true;
+  try{await H12Cloud.connect($("#cl_r").value,$("#cl_k").value);$("#cl_k").value="";nerr=null;m.textContent="Connected. Now do step 4.";tried=0;keepScroll();cloudSync()}catch(e){m.textContent=ERR[e&&e.code]||ERR.cfail}b.disabled=false}
 const copyRow=t=>`<div class="hcopy"><code>${esc(t)}</code>${B("copy","Copy","sm",`data-c="${esc(t)}"`)}</div>`;
 
 /* ---------- syncing ---------- */
@@ -485,8 +517,9 @@ async function importFile(f){
   try{const c=await H.readExport(f,shift(today(),-HDAYS),p=>{const b=$("#hbar");if(b&&reading===job){b.style.width=p+"%";say(p?p+"% read":"Reading…")}},()=>reading!==job);if(!c||reading!==job)return;reading=null;finish(c,"file",[],[])}
   catch(e){if(reading!==job)return;reading=null;sheet(`<h3>Couldn’t read that file</h3><p>${esc(/Health|zip|iOS/.test(e.message)?e.message:"It may be incomplete or not an Apple Health export. Export it again from the Health app.")}</p><button class="btn acc cbig" data-act="close">Close</button>`)}}
 function back(){if(document.visibilityState!=="visible"){left=true;return}if(native){if(ui.tab==="prog")softRender();nsync();return}
+  if(cloud()){setPend(false);cloudSync();return}
   if(pend()){if(!left)return;ui.tab="prog";if(!ui.pview||ui.pview==="train")ui.pview="recov";saveUI();render();pasteSheet();clip(true)}else autoSync()}
-function autoSync(){if(native){nsync();return}if(!st.on||!cfg().auto||st.via==="file"||pend()||Date.now()-Math.max(st.last,st.tried||0)<108e5||busy()||$("#sheet").classList.contains("on")||$("#timer").classList.contains("on"))return;sync(true)}
+function autoSync(){if(native){nsync();return}if(cloud()){cloudSync();return}if(!st.on||!cfg().auto||st.via==="file"||pend()||Date.now()-Math.max(st.last,st.tried||0)<108e5||busy()||$("#sheet").classList.contains("on")||$("#timer").classList.contains("on"))return;sync(true)}
 document.addEventListener("visibilitychange",back);addEventListener("pagehide",()=>{left=true});
 
 /* ---------- events ---------- */
@@ -503,7 +536,7 @@ document.addEventListener("click",e=>{
   else if(k==="felt"){const t=today(),o=st.days[t]=st.days[t]||{},v=+x.v;if(o.fe===v)delete o.fe;else o.fe=v;save();keepScroll()}
   else if(k==="perms"&&droid)call("settings").catch(()=>toast("Open Health Connect from Android Settings"));
   else if(k==="perms")sheet(`<h3>Health permissions</h3><p>iOS keeps these switches, and doesn’t tell apps which ones are off.</p><ol class="cmet"><li>Open the iPhone <b>Settings</b> app.</li><li>Tap <b>Apps → Health → Data Access & Devices</b>.</li><li>Tap <b>Hypertrophy 12</b> and turn on what you want to see.</li><li>Come back here. It syncs again by itself.</li></ol><button class="btn acc cbig" data-act="close">Done</button>`)
-  else if(k==="guide")guide();else if(native&&k==="sync")nsync(true);else if(k==="sync"){if(!st.on&&!$("#sheet").classList.contains("on"))guide();else sync()}else if(k==="paste")pasteSheet();else if(k==="pastego")clip();else if(k==="pastebox")importText($("#hpaste").value)
+  else if(k==="guide")guide();else if(native&&k==="sync")nsync(true);else if(k==="sync"&&cloud())cloudSync(true);else if(k==="cloud")cloudSheet();else if(k==="cloudgo")cloudGo();else if(k==="cloudoff"){H12Cloud.off();nerr=null;closeSheet();keepScroll();toast("Automatic sync is off. Your readings are still here")}else if(k==="sync"){if(!st.on&&!$("#sheet").classList.contains("on"))guide();else sync()}else if(k==="paste")pasteSheet();else if(k==="pastego")clip();else if(k==="pastebox")importText($("#hpaste").value)
   else if(k==="stop"){reading=null;closeSheet();toast("Stopped. Nothing was changed")}
   else if(k==="copy"){navigator.clipboard.writeText(x.c).then(()=>toast("Copied")).catch(()=>toast("Couldn’t copy. Type it instead"))}
   else if(k==="tog"){if(x.k.startsWith("m:")){const m=x.k.slice(2),h=cfg().hide;cfg().hide=h.includes(m)?h.filter(y=>y!==m):[...h,m]}else cfg()[x.k]=!cfg()[x.k];save();b.setAttribute("aria-checked",x.k.startsWith("m:")?!cfg().hide.includes(x.k.slice(2)):cfg()[x.k])}
@@ -548,9 +581,9 @@ const css=document.createElement("style");css.textContent=`.hgap{margin-bottom:1
 .hpre{background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;font:13px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap}.hvar{font-style:normal;color:var(--acc2)}.hcopy{display:flex;align-items:center;gap:8px;background:var(--p2);border-radius:10px;padding:6px 6px 6px 10px;margin:6px 0}.hcopy code{flex:1;overflow-wrap:anywhere;font-size:13px}.hdel{color:var(--red)}.sheet p{margin:6px 0 10px}`;document.head.append(css);
 
 window.HL={tabs:()=>seg("view",ui.pview||"recov",VIEWS),view:()=>hx(({recov:()=>window.HR?HR.view():"",sleep:sleepView,steps:stepsView,health:healthView})[ui.pview||"recov"]?.()||""),
-  backup:()=>cfg().bak&&Object.keys(st.days).length?{health:st}:{},restore:x=>{if(x&&x.v===1&&x.days){st={...blank(),...x,cfg:{...CFG0,...x.cfg}};if(native){if(st.via!=="native")st.on=false;st.full=false}save()}},
+  backup:()=>cfg().bak&&Object.keys(st.days).length?{health:st}:{},restore:x=>{if(x&&x.v===1&&x.days){st={...blank(),...x,cfg:{...CFG0,...x.cfg}};trim();if(native){if(st.via!=="native")st.on=false;st.full=false}save()}},
   // called by the iPhone app when Apple Health gets new readings while the app is open
-  changed:()=>nsync(),native,share:(name,text)=>call("share",{name,text},600000),restored:()=>{if(native&&hello()&&!connected())helloSheet()},_:{get st(){return st},save,cfg,connected,native,andWeb,droid,HN,hrvKind:CAP?CAP.hrv:"SDNN",readyCard,goalOf,statHTML,syncBtn,connBtn,syncing:()=>syncing,err:()=>nerr&&hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Now to try again."),latest,sessionTimes,keepScroll,ring,table,B,SG,hm,hs,clock,dn,wd,ago,n0,field,hx,sheet,ready,nextWorkout,importText,fatigue}};
+  changed:()=>nsync(),native,share:(name,text)=>call("share",{name,text},600000),restored:()=>{if(native&&hello()&&!connected())helloSheet()},_:{get st(){return st},cloud,save,cfg,connected,native,andWeb,droid,HN,hrvKind:CAP?CAP.hrv:"SDNN",readyCard,goalOf,statHTML,syncBtn,connBtn,syncing:()=>syncing,err:()=>nerr&&hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Now to try again."),latest,sessionTimes,keepScroll,ring,table,B,SG,hm,hs,clock,dn,wd,ago,n0,field,hx,sheet,ready,nextWorkout,importText,fatigue}};
 if(ui.tab==="prog")render();
 // opened again by the shortcut's last step
 if(native)nstart();else if(pend()){left=true;back()}else setTimeout(autoSync,1200);
