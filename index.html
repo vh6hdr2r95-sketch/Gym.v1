@@ -1059,7 +1059,7 @@ addEventListener("pointerup",e=>{if(!pdCk)return;const p=pdCk;pdCk=null;if(Math.
 addEventListener("pointercancel",()=>{pdCk=null},true);
 
 /* ---- diagnostics: errors are kept in your own private record so Claude can read them ---- */
-const APPV="h12-offline-2026-12-31-d";let diagQ=[],diagT=null,diagN=0;
+const APPV="h12-offline-2026-12-31-e";let diagQ=[],diagT=null,diagN=0;
 function diag(k,m){try{if(diagN++>80)return;diagQ.push({k,m:String(m).slice(0,600),at:Date.now(),v:APPV});clearTimeout(diagT);diagT=setTimeout(sendDiag,2000)}catch(e){}}
 async function sendDiag(){
   if(mode!=="db"||!db||!diagQ.length)return;
@@ -1281,6 +1281,7 @@ function renderFood(){
    <div class="feq"><div><b>${g.kcal.toLocaleString()}</b><span>Goal</span></div><i>−</i><div><b>${t.kcal.toLocaleString()}</b><span>Food</span></div><i>=</i><div><b class="${over?"neg":""}">${rem.toLocaleString()}</b><span>Remaining</span></div></div>
    ${[["Protein","p",g.p,"var(--acc)"],["Carbs","c",g.c,"var(--blue)"],["Fat","f",g.f,"var(--amb)"]].map(([l,k,gv,col])=>`<div class="mac"><span>${l}</span><div class="tr"><b style="width:${Math.min(100,t[k]/Math.max(1,gv)*100)}%;background:${col}"></b></div><span>${Math.round(t[k])} / ${gv} g</span></div>`).join("")}
    <div class="mut" style="font-size:12px;margin-top:4px">Fibre ${t.fi} g · Sugar ${t.su} g · Sodium ${t.na.toLocaleString()} mg</div></section>`;
+  if(window.HR)h+=HR.food(dt);
   const wv=day?day.w:0,wg=g.w||3000;
   h+=waterHTML(dt,wv,wg);
   const yday=peekDay(addDays(dt,-1));
@@ -1527,7 +1528,7 @@ if(!ui.day||!DAY_IDX.hasOwnProperty(ui.day)){const nx=dayList().find(d=>!sessDon
 pickOpen();
 if(!["train","food","prog","body","plan"].includes(ui.tab))ui.tab="train";
 saveUI();render();tick();connect();
-if("serviceWorker" in navigator&&window.isSecureContext){navigator.serviceWorker.register("sw.js").catch(()=>{})}
+if("serviceWorker" in navigator&&window.isSecureContext&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // helpers shared with cookbook.js
 window.H12={ui,$,esc,num,today,parseD,busy,saveUI,r1,fmonth,MEALS,DAYS,WEEKS,SFULL,DOWL};
@@ -1537,6 +1538,9 @@ let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth===lastW)return
 <script src="meal-planner.js"></script>
 <script src="cuisines.js"></script>
 <script src="cookbook.js"></script>
+<script src="energy.js"></script>
+<script src="native-health.js"></script>
 <script src="health.js"></script>
+<script src="recovery.js"></script>
 </body>
 </html>

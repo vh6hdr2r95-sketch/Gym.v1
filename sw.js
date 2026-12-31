@@ -1,7 +1,7 @@
 // Keeps the gym app working with no internet. Bump VERSION when the app changes.
-const VERSION = "h12-offline-2026-12-31-d";
+const VERSION = "h12-offline-2026-12-31-e";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./zxing.min.js",
-  "./meal-planner.js", "./cuisines.js", "./cookbook.js", "./health.js", "./recipes.json", "./ingredients.json", "./creators.json", "./sources.json"];
+  "./meal-planner.js", "./cuisines.js", "./cookbook.js", "./energy.js", "./native-health.js", "./health.js", "./recovery.js", "./recipes.json", "./ingredients.json", "./creators.json", "./sources.json"];
 const COOKBOOK = "h12-cookbook"; // newest downloaded recipe database, kept across app updates
 const DATA = /\/(recipes|ingredients|creators|sources)\.json$/;
 self.addEventListener("install", e => {

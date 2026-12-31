@@ -53,7 +53,7 @@ function cuPaint(){const b=$("#cubox"),n=$("#cucount"),x=$("#cunote");if(b)b.inn
 const J=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw new Error(r.status);return r.json()};
 async function saved(){try{const c=await caches.open(CACHE),r=await c.match("recipes");return r?await r.json():null}catch(e){return null}}
 async function keep(d){try{const c=await caches.open(CACHE);await c.put("recipes",new Response(JSON.stringify(d),{headers:{"Content-Type":"application/json"}}))}catch(e){}}
-function repo(){const m=location.hostname.match(/^([\w-]+)\.github\.io$/),p=location.pathname.split("/").filter(Boolean)[0];return m?{user:m[1],name:p&&!/\.html$/.test(p)?p:m[1]+".github.io"}:null}
+function repo(){if(window.H12_REPO)return window.H12_REPO;const m=location.hostname.match(/^([\w-]+)\.github\.io$/),p=location.pathname.split("/").filter(Boolean)[0];return m?{user:m[1],name:p&&!/\.html$/.test(p)?p:m[1]+".github.io"}:null}
 function index(){const mine=store().mine,m=new Map();((DB&&DB.recipes)||[]).forEach(r=>m.set(r.id,r));Object.keys(mine).forEach(k=>m.set(k,mine[k]));byId=m;ALL=[...m.values()];fitC={}}
 async function load(){
   try{const [ing,cr,src]=await Promise.all([J("./ingredients.json"),J("./creators.json"),J("./sources.json")]);M.setIngredients(ing.ingredients);CR=cr.creators;SRC=src}catch(e){loadErr=true}

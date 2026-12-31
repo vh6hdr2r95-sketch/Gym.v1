@@ -1,4 +1,4 @@
-// Apple Health for Hypertrophy 12. Everything here runs and stays on the phone: nothing is sent anywhere.
+// Apple Health and Health Connect for Hypertrophy 12. Everything here runs and stays on the phone: nothing is sent anywhere.
 // Part 1 (HealthData) reads the Shortcut's text and Apple's export file, and works out daily totals without double counting.
 // Part 2 draws the Sleep, Steps and Health screens inside the Progress tab.
 (function(root){
@@ -99,23 +99,25 @@ function buildNight(list,kinds,prio){
   return {r,seg}}
 
 // Merge collected samples into the saved store. partial=true: the oldest day may be cut off mid-day (Shortcut's "last N days").
-function commit(st,c,{partial=false,now=Date.now(),sessions=[]}={}){
+// o.o[k] records how a reading arrived: "m" synced straight from the phone, "i" imported, "h" entered by hand. Synced and imported readings replace hand entries.
+function commit(st,c,{partial=false,now=Date.now(),sessions=[],via="i"}={}){
   st.days=st.days||{};st.seg=st.seg||{};st.wo=st.wo||[];st.src=st.src||{};const prio=st.cfg&&st.cfg.prio,done={},off=new Set((st.cfg&&st.cfg.hide)||[]);
   const kinds={};Object.keys(st.src).forEach(s=>kinds[s]=st.src[s].k??2);Object.assign(kinds,c.kinds);
-  const day=d=>st.days[d]=st.days[d]||{},put=(d,k,v,srcs)=>{const o=day(d);o[k]=v;(o.q=o.q||{})[k]=srcs;done[k]=(done[k]||0)+1};
+  const byHand=(d,k)=>{const x=st.days[d];return !!(x&&(k==="s"?x.s&&x.s.o==="h":x.o&&x.o[k]==="h"))};
+  const day=d=>st.days[d]=st.days[d]||{},put=(d,k,v,srcs)=>{const o=day(d);o[k]=v;(o.q=o.q||{})[k]=srcs;(o.o=o.o||{})[k]=via;done[k]=(done[k]||0)+1};
   for(const k in c.sum){if(off.has(k))continue;const sp=c.span[k],M=METRICS[k];
     for(const d in c.sum[k]){const by=c.sum[k][d],names=ORDER(Object.keys(by),kinds,prio),used={};let t=0;
       for(let m=0;m<1440;m++)for(const n of names)if(by[n][m]>0){t+=by[n][m];used[n]=(used[n]||0)+by[n][m];break}
-      if(!(t>0)||t>LIMIT[k])continue;t=rnd(t,M.d?100:1);const old=st.days[d]&&st.days[d][k];
+      if(!(t>0)||t>LIMIT[k])continue;t=rnd(t,M.d?100:1);const old=byHand(d,k)?null:st.days[d]&&st.days[d][k];
       if(partial&&d===sp[0]&&sp[0]<sp[1]){if(old==null||old>=t)continue} // possibly half a day: never replaces a fuller one
       if(d>sp[1])continue;
       put(d,k,t,Object.keys(used).sort((a,b)=>used[b]-used[a]).slice(0,3))}}
   for(const k in c.pts){if(off.has(k))continue;const sp=c.span[k],M=METRICS[k];
     for(const d in c.pts[k]){const by=c.pts[k][d],n=ORDER(Object.keys(by),kinds,prio)[0],z=by[n];
-      if(partial&&d===sp[0]&&sp[0]<sp[1]&&M.k!=="last"&&st.days[d]&&st.days[d][k]!=null)continue;
+      if(partial&&d===sp[0]&&sp[0]<sp[1]&&M.k!=="last"&&st.days[d]&&st.days[d][k]!=null&&!byHand(d,k))continue;
       put(d,k,rnd(M.k==="avg"?z[0]/z[1]:M.k==="last"?z[2]:z[4],10),[n])}}
   if(!off.has("sleep")){const nights={};c.sleep.forEach(x=>{const d=nightOf(x.e);(nights[d]=nights[d]||[]).push(x)});const ks=Object.keys(nights).sort();
-    ks.forEach((d,i)=>{const n=buildNight(nights[d],kinds,prio);if(!n)return;const old=st.days[d]&&st.days[d].s;
+    ks.forEach((d,i)=>{const n=buildNight(nights[d],kinds,prio);if(!n)return;const old=byHand(d,"s")?null:st.days[d]&&st.days[d].s;n.r.o=via;
       if(partial&&i===0&&ks.length>1){const f=((now-Math.min(...nights[d].map(x=>x.s)))%DAYMS)/DAYMS,cut=f>1-90/1440;if(old?old.a>=n.r.a:cut)return}
       day(d).s=n.r;st.seg[d]=n.seg;done.sleep=(done.sleep||0)+1})}
   if(!off.has("wo")){let added=0;c.wo.sort((a,b)=>(kinds[a.src]??2)-(kinds[b.src]??2)).forEach(w=>{
@@ -135,11 +137,11 @@ function commitNative(st,r,opt={}){
   const off=new Set((st.cfg&&st.cfg.hide)||[]),done={},c=Collector();
   for(const k in r.q||{}){const M=METRICS[k];if(!M||off.has(k))continue;const L=LIMIT[k];
     for(const d in r.q[k]){const v=r.q[k][d];if(typeof v!=="number"||!isFinite(v)||(Array.isArray(L)?v<L[0]||v>L[1]:v<=0||v>L))continue;
-      const o=st.days[d]=st.days[d]||{};o[k]=rnd(v,M.k==="sum"?(M.d?100:1):10);const q=(r.src&&r.src[k]&&r.src[k][d])||[];(o.q=o.q||{})[k]=q.map(cleanSrc).slice(0,3);done[k]=(done[k]||0)+1;
+      const o=st.days[d]=st.days[d]||{};o[k]=rnd(v,M.k==="sum"?(M.d?100:1):10);const q=(r.src&&r.src[k]&&r.src[k][d])||[];(o.q=o.q||{})[k]=q.map(cleanSrc).slice(0,3);(o.o=o.o||{})[k]=r.est&&r.est[k]&&r.est[k][d]?"e":"m";done[k]=(done[k]||0)+1;
       q.forEach(n=>{const z=c.src(n),e=c.names[z]=c.names[z]||{last:0,m:{}};e.m[k]=1;const [y,m,dd]=d.split("-").map(Number),t=new Date(y,m-1,dd,12).getTime();if(t>e.last)e.last=t})}}
   (r.sleep||[]).forEach(([g,s,e,n,dev])=>c.addSleep(g,s,e,c.src(n,dev)));
   if(r.wo&&r.wo.length&&!off.has("wo")){st.wo=(st.wo||[]).filter(w=>w.s<r.from);r.wo.forEach(w=>{const x={t:w.t||"Workout",s:w.s,e:w.e,src:c.src(w.src,w.dev)};["kcal","km","ha","hx"].forEach(k=>{if(w[k]>0)x[k]=k==="km"?rnd(w[k],100):Math.round(w[k])});c.addWo(x)})}
-  return {...done,...commit(st,c,opt)}}
+  return {...done,...commit(st,c,{...opt,via:"m"})}}
 
 // Text made by the Shortcut: "#steps" then values, start dates, end dates and sources, separated by lines holding only "="
 function readText(txt){
@@ -224,7 +226,7 @@ function baseline(days,d,k){const v=days[d]&&days[d][k];if(v==null)return null;c
   const m=mean(l),sd=Math.max(m*(k==="hrv"?.07:.04),Math.sqrt(mean(l.map(x=>(x-m)**2))));return {v,n:l.length,m,z:(v-m)/sd}}
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 /* Readiness (0-100) is this app's own estimate. Each part scores 0-100; missing parts are left out and the rest re-weighted. */
-function readiness(days,d,{target,fatigue}){
+function readiness(days,d,{target,fatigue,felt}){
   const parts=[],today=days[d]||{},s=slept(today.s);
   if(s!=null)parts.push({k:"Last night's sleep",w:35,v:clamp((s/target-.5)/.5*100,0,100),t:"s"});
   const db=sleepDebt(days,d,target);if(db.n>=3)parts.push({k:"7-day sleep",w:15,v:clamp(100-db.min/8.4,0,100),t:"debt"});
@@ -232,6 +234,7 @@ function readiness(days,d,{target,fatigue}){
   if(h&&h.m)parts.push({k:"HRV vs your normal",w:25,v:clamp(80+h.z*20,0,100),t:"hrv"});
   if(r&&r.m)parts.push({k:"Resting HR vs your normal",w:15,v:clamp(80-r.z*20,0,100),t:"rhr"});
   if(fatigue!=null)parts.push({k:"Training fatigue",w:10,v:clamp(100-fatigue*100,0,100),t:"fat"});
+  if(felt>=1)parts.push({k:"How you feel",w:20,v:(5-felt)*25,t:"felt"});
   const need=parts.some(p=>p.t!=="fat"&&p.t!=="debt");if(!need)return {score:null,parts,hrv:h,rhr:r,debt:db};
   const w=parts.reduce((a,p)=>a+p.w,0);return {score:Math.round(parts.reduce((a,p)=>a+p.w*p.v,0)/w),parts,hrv:h,rhr:r,debt:db}}
 // bedtime = wake time - sleep target - extras. Minutes after midnight, may be negative (the evening before)
@@ -260,16 +263,20 @@ const dn=(d,o)=>parseD(d).toLocaleDateString(undefined,o||{weekday:"short",day:"
 const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short"})+", "+clock(t)};
 const wkOn=d=>sched()[parseD(d).getDay()],isTrain=d=>!!wkOn(d),goalOf=d=>(st.days[d]&&st.days[d].g)||(isTrain(d)?cfg().goalT:cfg().goalR);
 const wkNo=d=>weekOfDate(d),B=(k,t,c="",x="")=>`<button class="btn ${c}" data-hl="${k}" ${x}>${t}</button>`;
-const seg=(k,cur,l)=>`<div class="seg" role="group">${l.map(([v,t])=>`<button data-hl="${k}" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join("")}</div>`;
-const VIEWS=[["train","Training"],["sleep","Sleep"],["steps","Steps"],["health","Health"]];
+const seg=(k,cur,l)=>`<div class="seg ${l.length>4?"hv5":""}" role="group">${l.map(([v,t])=>`<button data-hl="${k}" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join("")}</div>`;
+const VIEWS=[["recov","Recovery"],["train","Training"],["sleep","Sleep"],["steps","Steps"],["health","Health"]];
 const ring=(p,r,w,mid,col="var(--acc)")=>{const C=2*Math.PI*r,s=(r+w)*2;return `<div class="hring" style="width:${s}px;height:${s}px"><svg viewBox="0 0 ${s} ${s}" aria-hidden="true"><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="var(--p3)" stroke-width="${w}"/>${p>0?`<circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-Math.min(1,p))}" transform="rotate(-90 ${s/2} ${s/2})"/>`:""}</svg><div>${mid}</div></div>`};
-const SG={d:["Deep","#3f6fe0"],c:["Core","#1fa39a"],r:["REM","#a868e8"],w:["Awake","#d9822b"],u:["Asleep, no stages","#77847d"]};
+const SG={d:["Deep","#3f6fe0"],c:["Light / Core","#1fa39a"],r:["REM","#a868e8"],w:["Awake","#d9822b"],u:["Asleep, no stages","#77847d"]};
 const srcTxt=q=>q&&q.length?`<p class="mut hsrc">Source: ${q.map(esc).join(", ")}</p>`:"";
 
-/* ---------- iPhone app: Apple Health without leaving the app ---------- */
-const NB=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.h12,native=!!NB;
-const call=(cmd,a,ms=20000)=>{let t;return Promise.race([NB.postMessage({cmd,...a}),new Promise((_,no)=>{t=setTimeout(()=>no({code:"timeout"}),ms)})]).then(r=>{const o=JSON.parse(r);if(o.err)throw {code:o.err,msg:o.msg};return o},e=>{throw e&&e.code?e:{code:"failed",msg:String(e&&e.message||e)}}).finally(()=>clearTimeout(t))};
-const ERR={auth:"Hypertrophy 12 doesn’t have permission to read Apple Health yet. Tap Allow access.",locked:"Apple Health is locked while your iPhone is locked. Unlock it, then tap Sync Now.",unavailable:"Apple Health isn’t available on this device.",timeout:"Apple Health took too long to answer. Tap Sync Now to try again.",storage:"This app’s storage is full, so the new readings weren’t saved."};
+/* ---------- installed iPhone and Android apps: health data without leaving the app ---------- */
+const CAP=window.H12Native||null,NB=!CAP&&window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.h12,native=!!(CAP||NB),droid=!!CAP&&!CAP.ios;
+const andWeb=!native&&/Android/i.test(navigator.userAgent); // Android browser: there is no Shortcuts app, and websites can't read Health Connect
+const HN=droid||andWeb?"Health Connect":"Apple Health",hx=t=>droid?String(t).replace(/Apple Health/g,"Health Connect"):t;
+const sheet=h=>window.sheet(hx(h)),toast=t=>window.toast(hx(t));
+const send=(cmd,a)=>CAP?CAP.call(cmd,a).catch(e=>{throw {code:e&&ERR[e.code]?e.code:"failed",msg:e&&(e.msg||e.message)}}):NB.postMessage({cmd,...a}).then(r=>JSON.parse(r));
+const call=(cmd,a,ms=20000)=>{let t;return Promise.race([send(cmd,a),new Promise((_,no)=>{t=setTimeout(()=>no({code:"timeout"}),ms)})]).then(o=>{if(o.err)throw {code:o.err,msg:o.msg};return o},e=>{throw e&&e.code?e:{code:"failed",msg:String(e&&e.message||e)}}).finally(()=>clearTimeout(t))};
+const ERR={auth:"Hypertrophy 12 doesn’t have permission to read Apple Health yet. Tap Allow access.",locked:"Apple Health is locked while your phone is locked. Unlock it, then tap Sync Now.",unavailable:droid?"Health Connect isn’t ready on this phone. Install or update it from the Play Store, then try again.":"Apple Health isn’t available on this device.",timeout:"Apple Health took too long to answer. Tap Sync Now to try again.",storage:"This app’s storage is full, so the new readings weren’t saved."};
 let syncing=false,nerr=null,expires=null,tried=0;
 const connected=()=>native?st.on&&st.via==="native":st.on;
 const stat=()=>!native?(st.on?["on",`Connected by ${st.via==="file"?"export file":"Shortcut"}`]:["","Not connected"]):syncing?["on busy","Syncing…"]:nerr?["bad",nerr.code==="auth"?"Permission needed":"Sync failed"]:connected()?["on","Connected"]:["","Not connected"];
@@ -277,14 +284,14 @@ const statHTML=()=>{const [c,t]=stat();return `<span class="hdot ${c}"></span>${
 const lastTxt=()=>!st.last?"":native?`Last sync ${ago(st.last)}.`:`Synced ${ago(st.last)}.`;
 const syncBtn=(c="acc")=>`<button class="btn ${c} hsync" data-hl="sync" ${syncing?"disabled":""}>${syncing?'<i class="hspin"></i>Syncing…':native?"Sync Now":"Sync with Shortcuts"}</button>`;
 // changes only the status text and buttons, so a sync never closes or moves what you're looking at
-function paint(){document.querySelectorAll("[data-hst]").forEach(e=>e.innerHTML=statHTML());document.querySelectorAll(".hsync").forEach(b=>{b.disabled=syncing;b.innerHTML=syncing?'<i class="hspin"></i>Syncing…':native?"Sync Now":"Sync with Shortcuts"});const x=$("#herr");if(x){x.textContent=nerr?ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Now to try again.":"";x.hidden=!nerr}}
+function paint(){document.querySelectorAll("[data-hst]").forEach(e=>e.innerHTML=statHTML());document.querySelectorAll(".hsync").forEach(b=>{b.disabled=syncing;b.innerHTML=syncing?'<i class="hspin"></i>Syncing…':native?"Sync Now":"Sync with Shortcuts"});const x=$("#herr");if(x){x.textContent=nerr?hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Now to try again."):"";x.hidden=!nerr}}
 async function nsync(manual){
   if(!native||syncing||!connected()||(!manual&&Date.now()-tried<30000))return false;
   syncing=true;tried=Date.now();paint();let ok=false;
   try{const days=st.full?Math.min(HDAYS,Math.max(7,Math.ceil((Date.now()-st.last)/864e5)+3)):HDAYS;
     const r=await call("sync",{days},st.full?30000:120000),before=JSON.stringify(st);
     const t=today(),done=H.commitNative(st,r);if(st.days[t]&&!st.days[t].g)st.days[t].g=isTrain(t)?cfg().goalT:cfg().goalR;
-    st.full=true;st.last=Date.now();st.none=Object.keys(done).length?0:1;
+    st.full=true;st.last=Date.now();st.miss=r.miss||[];st.none=Object.keys(done).length?0:1;
     if(!save()){st=JSON.parse(before);throw {code:"storage"}}
     nerr=null;ok=true;syncing=false;if(ui.tab==="prog")softRender();
     if(manual)toast(st.none?"No readings came through":"Apple Health is up to date")
@@ -293,12 +300,14 @@ async function nsync(manual){
 function softRender(){if(busy()||$("#sheet").classList.contains("on")){laterRender();return}keepScroll()}
 async function connect(){
   try{await call("authorize",{},600000)}catch(e){nerr=e;toast(e.code==="unavailable"?"Apple Health isn’t available here":"Permission wasn’t completed");paint();return}
-  st.on=true;st.via="native";st.full=false;nerr=null;save();hello(false);closeSheet();ui.tab="prog";if(!ui.pview||ui.pview==="train")ui.pview="health";saveUI();render();scrollTo(0,0);nsync(true)}
+  st.on=true;st.via="native";st.full=false;nerr=null;save();hello(false);closeSheet();ui.tab="prog";if(!ui.pview||ui.pview==="train")ui.pview="recov";saveUI();render();scrollTo(0,0);nsync(true)}
 const HELLO="h12-native-hello";const hello=on=>{try{on===undefined||localStorage.setItem(HELLO,on?"1":"0")}catch(e){}try{return localStorage.getItem(HELLO)!=="0"}catch(e){return false}};
 const hasData=()=>Object.keys(D("body").e).length>0||[...Array(WEEKS.length)].some((_,i)=>Object.values(W(i+1).s).some(x=>x&&x.sets&&Object.values(x.sets).some(l=>(l||[]).some(y=>y&&y.d))));
-function helloSheet(){const has=hasData();sheet(`<h3>Set up the iPhone app</h3><div class="fsec">1. Bring your data over</div>${has?`<p>Your saved workouts are here.</p>`:`<p>This app starts empty. In your old Home Screen app, tap <b>Progress → Training → Download backup</b>, then choose that file here.</p><label class="btn cbig hfile">Choose backup file<input type="file" id="nrestore" accept="application/json,.json" hidden></label>`}
-  <div class="fsec">2. Connect Apple Health</div><p>iOS will ask what this app can read. Tap <b>Turn On All</b>, then <b>Allow</b>. It never writes to Apple Health, and your readings stay on this phone.</p>${B("connect","Connect Apple Health","acc cbig")}${B("later","Not now","cbig ghost")}`)}
-async function nstart(){try{const x=await call("status");expires=x.expires||null;if(connected()&&x.ask){nerr={code:"auth"}}}catch(e){}
+function helloSheet(){const has=hasData();sheet(`<h3>Set up the ${droid?"Android":"iPhone"} app</h3><div class="fsec">1. Bring your data over</div>${has?`<p>Your saved workouts are here.</p>`:`<p>This app starts empty. In your old Home Screen app, tap <b>Progress → Training → Download backup</b>, then choose that file here.</p><label class="btn cbig hfile">Choose backup file<input type="file" id="nrestore" accept="application/json,.json" hidden></label>`}
+  <div class="fsec">2. Connect Apple Health</div><p>${droid?"Android will ask what this app can read. Tap <b>Allow all</b>, then <b>Allow</b>.":"iOS will ask what this app can read. Tap <b>Turn On All</b>, then <b>Allow</b>."} It never writes to Apple Health, and your readings stay on this phone.</p>${B("connect","Connect Apple Health","acc cbig")}${B("later","Not now","cbig ghost")}`)}
+async function nstart(){
+  if(CAP){CAP.listen(()=>nsync());if(connected()){try{const c=await call("cached");if(c.q&&c.at>st.last){H.commitNative(st,{q:c.q,from:c.at});st.last=st.bg=c.at;save();if(ui.tab==="prog")softRender()}}catch(e){}call("background").catch(()=>{})}}
+  try{const x=await call("status");expires=x.expires||null;if(connected()&&x.ask){nerr={code:"auth"}}}catch(e){}
   if(hello()&&!connected())helloSheet();if(ui.tab==="prog")softRender();if(!nerr)nsync()}
 
 /* ---------- training links ---------- */
@@ -306,7 +315,14 @@ async function nstart(){try{const x=await call("status");expires=x.expires||null
 function nextWorkout(){for(let i=0;i<8;i++){const d=shift(today(),i),id=wkOn(d),n=wkNo(d);if(id&&n>=1&&n<=WEEKS.length&&!sessDone(n,id))return {d,id,n,s:W(n).s[id]||{},dl:!!WEEKS[n-1].dl}}return null}
 // share of lifts whose recorded RIR says you're finishing closer to failure than planned, or losing strength
 function fatigue(){let seen=0,hit=0;const names=[];const n=Math.min(WEEKS.length,Math.max(1,curWeek()));DAYS.forEach(d=>d.ex.forEach(ex=>{const nm=exName(n,d.id,ex);if(names.includes(nm))return;const ses=sessionsOf(n+1>WEEKS.length?WEEKS.length:n+1,d.id,ex,nm);if(ses.length<2||n-ses[0].n>2)return;if(!ses[0].l.some(x=>num(x.rir)!=null))return;seen++;if(fatigued(ses[0],ses[1])){hit++;names.push(nm)}}));return {v:seen>=3?Math.min(1,hit/seen*2):null,seen,hit,names}}
-const ready=(d=today())=>{const f=fatigue();return {...H.readiness(st.days,d,{target:cfg().sleep,fatigue:f.v}),f}};
+const ready=(d=today())=>{const f=fatigue();return {...H.readiness(st.days,d,{target:cfg().sleep,fatigue:f.v,felt:st.days[d]&&st.days[d].fe}),f}};
+
+const FELT=["Fresh","Good","OK","Tired","Exhausted"];
+const feltHTML=()=>{const v=(st.days[today()]||{}).fe;return `<div class="fsec">How do you feel today?</div><div class="hfelt" role="group" aria-label="Fatigue today">${FELT.map((t,i)=>`<button data-hl="felt" data-v="${i+1}" aria-pressed="${v===i+1}"><b>${i+1}</b>${t}</button>`).join("")}</div>`};
+// where you are in the 12 weeks, for the advice
+function weekInfo(){const n=Math.min(WEEKS.length,Math.max(1,curWeek())),w=WEEKS[n-1],nx=WEEKS.find(x=>x.n>n&&x.dl);return {week:{n,dl:!!w.dl,reload:!!w.reload,peak:!!w.peak},toDeload:nx?nx.n-n:null}}
+function advice(r=ready()){const o=st.days[today()]||{},b=window.HR?HR.week():{};return Energy.advise({score:r.score,sleep:slept(o.s),target:cfg().sleep,debt:r.debt.min,debtN:r.debt.n,hrvZ:r.hrv&&r.hrv.z,rhrZ:r.rhr&&r.rhr.z,felt:o.fe,lifts:r.f,...b,...weekInfo()})}
+const connBtn=()=>`<div class="cacts">${andWeb?"":B("guide",`Connect Apple Health`,"acc")}${B("man","Enter by hand",andWeb?"acc":"")}</div>`;
 
 /* ---------- sleep ---------- */
 const wakeAvg=tr=>{const l=[];for(let i=0;i<28;i++){const d=shift(today(),-i),s=st.days[d]&&st.days[d].s;if(s&&isTrain(d)===tr){const x=new Date(s.e);l.push(x.getHours()*60+x.getMinutes())}}return l.length>=3?Math.round(H.mean(l)/5)*5:null};
@@ -322,7 +338,7 @@ function hypno(d,s){const l=st.seg[d];if(!l||!l.length)return "";const T=l[l.len
   return `<svg class="chart" viewBox="0 0 ${Wd} ${h*4+20}" role="img" aria-label="Sleep stages through the night">${l.map(([g,a,e])=>`<rect data-tip="${SG[g][0]} · ${clock(s.b+a*6e4)}–${clock(s.b+e*6e4)} · ${hm(e-a)}" x="${x(a)}" y="${row[g]*h+2}" width="${Math.max(1.2,x(e)-x(a)-.6)}" height="${h-4}" rx="2" fill="${SG[g][1]}"/>`).join("")}${ax}</svg>`}
 function nightCard(){
   let d=today(),s=st.days[d]&&st.days[d].s;if(!s){const k=Object.keys(st.days).filter(x=>st.days[x].s).sort().pop();if(k){d=k;s=st.days[k].s}}
-  if(!s)return `<section class="card hgap"><h3>Last night</h3><p class="mut">No sleep data yet. ${connected()?(native?"If you wear your watch to bed, check that Sleep is allowed in Health permissions.":"Sync to bring it in, or check that Sleep is in your Shortcut."):"Connect Apple Health to see it here."}</p>${connected()?syncBtn():B("guide","Connect Apple Health","acc")}</section>`;
+  if(!s)return `<section class="card hgap"><h3>Last night</h3><p class="mut">No sleep data yet. ${connected()?(native?"If you wear your watch to bed, check that Sleep is allowed in Health permissions.":"Sync to bring it in, or check that Sleep is in your Shortcut."):andWeb?"Enter it by hand to see it here.":"Connect Apple Health, or enter it by hand."}</p>${connected()?syncBtn():connBtn()}</section>`;
   const old=d!==today(),t=cfg().sleep,tot=slept(s),df=tot-t,ks=["d","c","r","u","w"].filter(k=>s[k]),sum=ks.reduce((a,k)=>a+s[k],0);
   return `<section class="card hgap"><div class="cth"><h3>${old?"Night to "+dn(d):"Last night"}</h3><span class="mut">${clock(s.b)} – ${clock(s.e)}</span></div>
   <div class="hbigrow"><div class="big">${Math.floor(tot/60)}<small>h</small> ${tot%60}<small>m</small></div><div class="mut">${Math.abs(df)<5?"On your target":hm(Math.abs(df))+(df<0?" under":" over")+" your "+hm(t)+" target"}${s.nap?`<br>Includes ${hm(s.nap)} of naps`:""}</div></div>
@@ -342,25 +358,19 @@ function weekSleep(){
   return `<div class="tiles"><div class="tile"><b>${hs(H.mean(v))}</b><span>Average, ${v.length} night${v.length>1?"s":""}</span></div><div class="tile"><b>${db.min?hs(db.min):"None"}</b><span>Estimated sleep deficit, last ${db.n} night${db.n>1?"s":""}</span></div></div>
   <section class="card hgap"><div class="cth"><h3>Last 7 nights</h3><span class="mut">- - ${hm(t)} target</span></div>${bars(l,{max,line:t,unit:"Sleep over the last 7 nights",lab:o=>wd(o.d),tip:o=>o.v==null?dn(o.d)+": no data":`${dn(o.d)}: ${hm(o.v)}${["d","c","r"].filter(k=>sd(o.d)[k]).map(k=>` · ${SG[k][0]} ${hm(sd(o.d)[k])}`).join("")}`,stack:o=>{const s=sd(o.d);return [[s.d,SG.d[1]],[s.c,SG.c[1]],[s.r,SG.r[1]],[(s.u||0)+(s.nap||0),SG.u[1]]].filter(x=>x[0])}})}
   <div class="hkey">${["d","c","r","u"].filter(k=>k!=="u"||l.some(o=>o.v!=null&&(sd(o.d).u||sd(o.d).nap))).map(k=>`<span><i style="background:${SG[k][1]}"></i>${k==="u"?"Naps or no stages":SG[k][0]}</span>`).join("")}</div><p class="htip" aria-live="polite">Tap a night for details.</p>
-  ${table(["Night","Asleep","Deep","Core","REM","Awake"],l.filter(o=>o.v!=null).reverse().map(o=>{const s=sd(o.d),f=k=>s[k]?hm(s[k]):"–";return [wd(o.d),hm(o.v),f("d"),f("c"),f("r"),f("w")]}))}</section>`}
+  ${table(["Night","Asleep","Deep","Light","REM","Awake"],l.filter(o=>o.v!=null).reverse().map(o=>{const s=sd(o.d),f=k=>s[k]?hm(s[k]):"–";return [wd(o.d),hm(o.v),f("d"),f("c"),f("r"),f("w")]}))}</section>`}
 function readyCard(){
   const r=ready(),nw=nextWorkout();
-  if(r.score==null)return `<section class="card hgap"><h3>Training readiness</h3><p class="mut" style="margin-bottom:0">Needs this morning’s sleep, HRV or resting heart rate. HRV and resting heart rate also need 7 earlier days, so they compare with your own normal.</p></section>`;
-  const band=r.score>=75?["Ready to train as planned","var(--acc)"]:r.score>=50?["A bit under-recovered","var(--amb)"]:["Take it easier today","var(--red)"],now=st.days[today()];
-  const val={s:()=>hm(slept(now.s)),debt:()=>r.debt.min?hm(r.debt.min)+" short":"On target",hrv:()=>`${Math.round(r.hrv.v)} vs ${Math.round(r.hrv.m)} ms`,rhr:()=>`${Math.round(r.rhr.v)} vs ${Math.round(r.rhr.m)} bpm`,fat:()=>r.f.hit?`${r.f.hit} of ${r.f.seen} lifts`:"None showing"};
-  const rec=[];
-  if(r.score>=75)rec.push("Train as planned. The score never adds weight for you: your logged sets do that.");
-  else if(r.score>=50)rec.push("Train, but leave about 1 more rep in reserve and don’t chase bests.");
-  else rec.push("Do a shorter, lighter session, or move the workout and rest today.");
-  if(r.debt.n>=3&&r.debt.min>=120)rec.push(`You’re about ${hm(r.debt.min)} short on sleep this week. Tonight’s bedtime already allows for some catch-up.`);
-  if(r.hrv&&r.hrv.z<=-1)rec.push("HRV is below your normal range.");if(r.rhr&&r.rhr.z>=1)rec.push("Resting heart rate is above your normal range.");
-  if(r.f.hit>=2)rec.push(`Lifts showing fatigue: ${r.f.names.slice(0,3).join(", ")}. Hold those loads.`);
+  const adv=advice(r),recs=`<div class="note ${weekInfo().week.dl?"dl":""}" style="margin:10px 0 0">${esc(adv.plan)}</div>${adv.why.length?`<div class="fsec">Why</div><ul class="hrec">${adv.why.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}${adv.more.length?`<ul class="hrec">${adv.more.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}`;
+  if(r.score==null)return `<section class="card hgap"><h3>Training readiness</h3>${recs}${feltHTML()}<p class="mut" style="margin:10px 0 0;font-size:12.5px">A score needs a check-in above, or this morning’s sleep, HRV or resting heart rate. HRV and resting heart rate also need 7 earlier days, so they compare with your own normal.</p></section>`;
+  const band=r.score>=75?["Ready to train","var(--acc)"]:r.score>=50?["A bit under-recovered","var(--amb)"]:["Low recovery","var(--red)"],now=st.days[today()]||{};
+  const val={s:()=>hm(slept(now.s)),debt:()=>r.debt.min?hm(r.debt.min)+" short":"On target",hrv:()=>`${Math.round(r.hrv.v)} vs ${Math.round(r.hrv.m)} ms`,rhr:()=>`${Math.round(r.rhr.v)} vs ${Math.round(r.rhr.m)} bpm`,fat:()=>r.f.hit?`${r.f.hit} of ${r.f.seen} lifts`:"None showing",felt:()=>FELT[now.fe-1]};
   let act="";if(nw){const a=nw.s.adj,w=`${SFULL[nw.id]}, ${nw.d===today()?"today":DOWL[parseD(nw.d).getDay()]}`;
     if(nw.dl)act=`<p class="mut" style="margin:10px 0 0;font-size:13px">Next up is ${esc(w)}. It’s a deload week, so it’s already light.</p>`;
     else if(a||nw.s.light)act=`<div class="verdict"><b>${esc(w)}</b>: ${a?"about 5% lighter with 1 more rep in reserve":"1 set per exercise"}. ${B("undo","Undo","sm ghost")}</div>`;
-    else if(r.score<75)act=`<div class="fsec">Change ${esc(w)}?</div><div class="cacts">${B("ease","Lighter loads, +1 RIR","sm")}${B("cut","1 set per exercise","sm")}${B("goplan","Move it in Program","sm ghost")}</div><p class="mut" style="font-size:12.5px;margin:6px 0 0">Nothing changes until you confirm.</p>`}
+    else if(adv.lvl==="low"||adv.lvl==="mid")act=`<div class="fsec">Change ${esc(w)}?</div><div class="cacts">${B("ease","Lighter loads, +1 RIR","sm")}${B("cut","1 set per exercise","sm")}${B("goplan","Move it in Program","sm ghost")}</div><p class="mut" style="font-size:12.5px;margin:6px 0 0">Nothing changes until you confirm.</p>`}
   return `<section class="card hgap"><h3>Training readiness</h3><div class="hready">${ring(r.score/100,38,8,`<b>${r.score}</b>`,band[1])}<div><b style="font-size:16px">${band[0]}</b><p class="mut" style="margin:2px 0 0;font-size:13px">Estimate from ${r.parts.length} reading${r.parts.length>1?"s":""}. Not a medical score.</p></div></div>
-  ${r.parts.map(p=>`<div class="hpart"><span>${p.k}</span><div class="tr"><b style="width:${p.v}%;background:var(--acc2)"></b></div><em>${val[p.t]()}</em></div>`).join("")}<ul class="hrec">${rec.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${act}</section>`}
+  ${r.parts.map(p=>`<div class="hpart"><span>${p.k}</span><div class="tr"><b style="width:${p.v}%;background:var(--acc2)"></b></div><em>${val[p.t]()}</em></div>`).join("")}${recs}${feltHTML()}${act}</section>`}
 const field=(l,k,t,v,x="")=>`<label class="field"><span>${l}</span><input data-hs="${k}" type="${t}" value="${esc(v)}" ${x}></label>`;
 function sleepView(){return bedCard()+nightCard()+readyCard()+weekSleep()+`<section class="card hgap"><h3>Sleep settings</h3><div class="fgrid">${field("Sleep target, hours","sleep","text",Math.round(cfg().sleep/6)/10,'inputmode="decimal"')}${field("Time to fall asleep, min","wind","text",cfg().wind,'inputmode="numeric"')}${field("Wake up, training days","wakeT","time",cfg().wakeT)}${field("Wake up, rest days","wakeR","time",cfg().wakeR)}${field("Extra sleep before training, min","extra","text",cfg().extra,'inputmode="numeric"')}</div><p class="mut" style="font-size:12.5px;margin:4px 0 0">Bedtime adds up to 30 minutes when you’re short on sleep. Sleep stages from a watch are estimates.</p></section>`}
 
@@ -368,9 +378,9 @@ function sleepView(){return bedCard()+nightCard()+readyCard()+weekSleep()+`<sect
 function stepsView(){
   const t=today(),o=st.days[t]||{},s=o.st,g=goalOf(t),p=s!=null?s/g:0,any=Object.values(st.days).some(x=>x.st!=null),hv=ui.shv||"7";
   const goals=`<section class="card hgap"><h3>Daily goals</h3><div class="fgrid">${field("Training days","goalT","text",cfg().goalT,'inputmode="numeric"')}${field("Rest days","goalR","text",cfg().goalR,'inputmode="numeric"')}</div><p class="mut" style="font-size:12.5px;margin:4px 0 0">Training and rest days come from your Program calendar. A new goal starts today; past days keep theirs.</p></section>`;
-  if(!any)return `<section class="card hgap" style="text-align:center">${ring(0,70,13,`<b>–</b><span>no data yet</span>`)}<p>${connected()?(native?"No steps yet. Check that Steps is allowed in Health permissions.":"No steps in your last sync. Check that Steps is in your Shortcut."):"Connect Apple Health to bring in your steps."}</p>${connected()?syncBtn():B("guide","Connect Apple Health","acc")}</section>`+goals;
+  if(!any)return `<section class="card hgap" style="text-align:center">${ring(0,70,13,`<b>–</b><span>no data yet</span>`)}<p>${connected()?(native?"No steps yet. Check that Steps is allowed in Health permissions.":"No steps in your last sync. Check that Steps is in your Shortcut."):andWeb?"Enter your steps by hand from your phone or watch.":"Connect Apple Health to bring in your steps, or enter them by hand."}</p>${connected()?syncBtn():connBtn()}</section>`+goals;
   const l7=H.lastDays(st.days,shift(t,-1),7,x=>x.st).filter(x=>x.v!=null),avg=H.mean(l7.map(x=>x.v)),sk=H.streak(st.days,t,goalOf);
-  let h=`<section class="card hgap"><div class="cth"><h3>Today</h3><span class="mut">${isTrain(t)?"Training day":"Rest day"} · goal ${n0(g)}</span></div><div class="hsteps">${ring(p,70,13,s==null?`<b>–</b><span>not synced today</span>`:`<b>${n0(s)}</b><span>steps</span>`)}<div class="hfacts"><div><b>${s==null?"–":Math.floor(p*100)+"%"}</b><span>of goal</span></div><div><b>${s==null?"–":s>=g?"Done":n0(g-s)}</b><span>${s!=null&&s>=g?"goal reached":"steps to go"}</span></div><div><b>${o.km!=null?o.km.toFixed(1)+" km":"–"}</b><span>walking + running</span></div></div></div><p class="mut hsrc">${st.last?"Synced "+ago(st.last)+". ":""}${o.q&&o.q.st?"Source: "+o.q.st.map(esc).join(", "):""}</p>${syncBtn("sm")}</section>
+  let h=`<section class="card hgap"><div class="cth"><h3>Today</h3><span class="mut">${isTrain(t)?"Training day":"Rest day"} · goal ${n0(g)}</span></div><div class="hsteps">${ring(p,70,13,s==null?`<b>–</b><span>not synced today</span>`:`<b>${n0(s)}</b><span>steps</span>`)}<div class="hfacts"><div><b>${s==null?"–":Math.floor(p*100)+"%"}</b><span>of goal</span></div><div><b>${s==null?"–":s>=g?"Done":n0(g-s)}</b><span>${s!=null&&s>=g?"goal reached":"steps to go"}</span></div><div><b>${o.km!=null?o.km.toFixed(1)+" km":"–"}</b><span>walking + running</span></div></div></div><p class="mut hsrc">${st.last?"Synced "+ago(st.last)+". ":""}${o.q&&o.q.st?"Source: "+o.q.st.map(esc).join(", "):""}</p>${connected()?syncBtn("sm"):""} ${B("man","Enter by hand","sm ghost")}</section>
   <div class="tiles"><div class="tile"><b>${avg==null?"–":n0(avg)}</b><span>Average, last ${l7.length||7} day${l7.length===1?"":"s"} before today</span></div><div class="tile"><b>${sk} day${sk===1?"":"s"}</b><span>Goal streak</span></div></div>`;
   let list,lab,tip,line,rows;
   if(hv==="12"){list=[];const n=parseD(t);for(let i=11;i>=0;i--){const m=new Date(n.getFullYear(),n.getMonth()-i,1),k=H.ymd(m).slice(0,7),v=Object.keys(st.days).filter(d=>d.startsWith(k)&&d<t&&st.days[d].st!=null).map(d=>[st.days[d].st,goalOf(d)]);const a=H.mean(v.map(x=>x[0]));list.push({d:k+"-01",v:a,n:v.length,hits:v.filter(x=>x[0]>=x[1]).length,hit:a!=null&&a>=H.mean(v.map(x=>x[1]))})}
@@ -389,22 +399,23 @@ function connCard(){
   if(native){const on=connected(),need=nerr&&nerr.code==="auth",none=on&&st.full&&!syncing?["st","sleep","rhr","hrv","ae","km","rr"].filter(k=>k==="sleep"?!Object.values(st.days).some(d=>d.s):!latest(k)):[],ex=expires&&new Date(expires),left=ex?(ex-Date.now())/864e5:99;
     return `<section class="card hgap"><div class="cth"><h3>Apple Health</h3><span class="hstat" data-hst>${statHTML()}</span></div>
     <p id="herr" class="verdict" role="alert" ${nerr?"":"hidden"}>${nerr?esc(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Now to try again."):""}</p>
-    ${on?`<p class="mut" style="margin:4px 0 10px">${st.full?lastTxt():"First sync: this can take a minute."} It refreshes when you open the app or this tab.</p><div class="cacts">${need?B("guide","Allow access","acc"):syncBtn()}${B("perms","Health permissions","ghost")}</div>${none.length&&!need?`<p class="mut" style="font-size:12.5px;margin:10px 0 0">Nothing found for ${none.map(k=>k==="sleep"?"sleep":METRICS[k].n.toLowerCase()).join(", ")}. Either it wasn’t recorded or it’s switched off in Health permissions.</p>`:""}`
-    :`<p style="margin:4px 0 10px">Your iPhone, Apple Watch and AirPods already save to Apple Health. Allow access once and it syncs inside this app.</p>${B("guide","Connect Apple Health","acc cbig")}`}
+    ${on?`<p class="mut" style="margin:4px 0 10px">${st.full?lastTxt():"First sync: this can take a minute."} It refreshes when you open the app or this tab${CAP?", and in the background when "+(droid?"Android":"iOS")+" allows":""}.</p>${st.miss&&st.miss.length?`<p class="verdict">Couldn’t read this time: ${esc(st.miss.join(", "))}.</p>`:""}<div class="cacts">${need?B("guide","Allow access","acc"):syncBtn()}${B("perms","Health permissions","ghost")}</div>${none.length&&!need?`<p class="mut" style="font-size:12.5px;margin:10px 0 0">Nothing found for ${none.map(k=>k==="sleep"?"sleep":METRICS[k].n.toLowerCase()).join(", ")}. Either it wasn’t recorded or it’s switched off in Health permissions.</p>`:""}`
+    :`<p style="margin:4px 0 10px">${droid?"Samsung Health, Fitbit, Garmin and other apps can save to Health Connect.":"Your iPhone, Apple Watch and AirPods already save to Apple Health."} Allow access once and it syncs inside this app.</p>${B("guide","Connect Apple Health","acc cbig")}`}
     <p class="mut" style="font-size:12.5px;margin:10px 0 0">Read-only. Your readings stay on this phone and work offline.</p>
     ${left<31?`<p class="${left<2?"verdict":"mut"}" style="font-size:12.5px;margin:10px 0 0">This install works until <b>${esc(dn(H.ymd(ex)))}, ${clock(ex)}</b>. Before then, connect to your Mac and press Run in Xcode. Your data stays.</p>`:""}</section>`}
+  if(andWeb)return `<section class="card hgap"><h3>Health data on Android</h3><p style="margin:4px 0 10px">A website can’t read Health Connect. Here you can enter readings by hand. The installed Android app syncs by itself.</p>${B("man","Enter by hand","acc cbig")}<p class="mut" style="font-size:12.5px;margin:0">Everything stays on this phone.</p></section>`;
   const s=st.on?`<span class="hdot on"></span>Connected by ${st.via==="file"?"export file":"Shortcut"}`:`<span class="hdot"></span>Not connected`;
   return `<section class="card hgap"><div class="cth"><h3>Apple Health</h3><span class="hstat">${s}</span></div>
   ${st.on?`<p class="mut" style="margin:4px 0 10px">Last sync ${ago(st.last)}. Newest reading from ${dn(Object.keys(st.days).sort().pop()||today())}.</p><div class="cacts">${syncBtn()}${B("paste","Paste data")}${B("guide","Shortcut setup","ghost")}</div>`
   :`<p style="margin:4px 0 10px">Your iPhone, Apple Watch and AirPods already save to Apple Health. One shortcut brings those readings here, so there’s nothing to pair.</p>${B("guide","Connect Apple Health","acc cbig")}`}
-  <label class="btn cbig hfile">Import a Health export file<input type="file" id="hfile" accept=".zip,.xml,.txt,application/zip,text/xml,text/plain" hidden></label>
+  ${B("man","Enter by hand","cbig")}<label class="btn cbig hfile">Import a Health export file<input type="file" id="hfile" accept=".zip,.xml,.txt,application/zip,text/xml,text/plain" hidden></label>
   <p class="mut" style="font-size:12.5px;margin:0">Everything stays on this phone. It’s read-only: this app never writes to Apple Health. A web app can’t read Apple Health by itself, so syncing here goes through Shortcuts. The iPhone app syncs without leaving.</p></section>`}
 function healthView(){
   let h=connCard();const ks=Object.keys(METRICS).filter(k=>latest(k));
   if(ks.length){const sel=ks.includes(ui.hsel)?ui.hsel:"";
     h+=`<div class="hmet">${ks.map(k=>{const l=latest(k);return `<button class="tile" data-hl="met" data-k="${k}" aria-pressed="${k===sel}"><span>${METRICS[k].n}</span><b>${val(k,l.v)}<small> ${METRICS[k].u}</small></b><span>${l.d===today()?"Today":dn(l.d)}</span></button>`}).join("")}</div>`;
     if(sel){const l=H.lastDays(st.days,today(),30,x=>x[sel]),v=l.filter(x=>x.v!=null),M=METRICS[sel],a=H.mean(v.map(x=>x.v));
-      h+=`<section class="card hgap" id="hdet"><div class="cth"><h3>${M.n}</h3><span class="mut">Last 30 days</span></div>${v.length?(M.k==="sum"?bars(l.map(o=>({...o,hit:true})),{max:Math.max(...v.map(x=>x.v))*1.08,unit:M.n,lab:o=>String(+o.d.slice(8)),tip:o=>o.v==null?dn(o.d)+": no data":`${dn(o.d)}: ${val(sel,o.v)} ${M.u}`}):trend(l,sel))+`<p class="htip" aria-live="polite">Average ${val(sel,a)} ${M.u} over ${v.length} day${v.length>1?"s":""}. Tap the chart for a day.</p>`+table(["Day",M.u||"Count"],v.slice().reverse().map(o=>[dn(o.d),val(sel,o.v)])):`<p class="mut">Nothing in the last 30 days.</p>`}${srcTxt(latest(sel).q)}${sel==="ae"||sel==="be"?`<p class="mut hsrc">For information only. It never changes your calorie target.</p>`:""}</section>`}
+      h+=`<section class="card hgap" id="hdet"><div class="cth"><h3>${M.n}</h3><span class="mut">Last 30 days</span></div>${v.length?(M.k==="sum"?bars(l.map(o=>({...o,hit:true})),{max:Math.max(...v.map(x=>x.v))*1.08,unit:M.n,lab:o=>String(+o.d.slice(8)),tip:o=>o.v==null?dn(o.d)+": no data":`${dn(o.d)}: ${val(sel,o.v)} ${M.u}`}):trend(l,sel))+`<p class="htip" aria-live="polite">Average ${val(sel,a)} ${M.u} over ${v.length} day${v.length>1?"s":""}. Tap the chart for a day.</p>`+table(["Day",M.u||"Count"],v.slice().reverse().map(o=>[dn(o.d),val(sel,o.v)])):`<p class="mut">Nothing in the last 30 days.</p>`}${srcTxt(latest(sel).q)}${sel==="ae"||sel==="be"?`<p class="mut hsrc">Used in your energy estimate. It never changes your calorie target by itself.</p>`:""}</section>`}
     const fw=freeWeights();if(fw.length)h+=`<section class="card hgap"><h3>Weigh-ins</h3><p class="mut" style="margin:4px 0 10px">${fw.length} weigh-in${fw.length>1?"s":""} from Apple Health ${fw.length>1?"are":"is"} on days you haven’t logged in Body.</p>${B("bw","Add to Body tab","sm")}</section>`}
   if(st.wo.length){const ss=sessionTimes(),n=ui.hwo||6;
     h+=`<section class="card hgap"><h3>Workouts</h3><p class="mut" style="margin:2px 0 4px;font-size:13px">Kept separate from your workout log, so nothing is counted twice.</p>${st.wo.slice(0,n).map(w=>{const k=linked(w,ss);return `<div class="pr"><span><b>${esc(w.t)}</b><br><span class="mut">${dn(H.ymd(new Date(w.s)))}, ${clock(w.s)} · ${hm((w.e-w.s)/6e4)}${w.km?" · "+w.km+" km":""}${w.kcal?" · "+n0(w.kcal)+" kcal":""}</span><br><span class="mut">${k?`<b class="hlink">Same session as ${esc(k.t)}</b> · `:""}${esc(w.src)}</span></span><span class="hhr">${w.ha?`<b>${w.ha}</b> avg bpm${w.hx?`<br>${w.hx} max`:""}`:""}</span></div>`}).join("")}${st.wo.length>n?B("morewo","Show more","sm ghost"):""}</section>`}
@@ -414,7 +425,7 @@ function healthView(){
   h+=`<section class="card hgap"><h3>Settings</h3>${native?"":sw("auto",cfg().auto,"Start a sync when I open the app","At most every 3 hours. iOS may ask first, and you still tap Paste.")}${sw("bak",cfg().bak,"Include health data in backups","Off keeps it out of the backup file.")}
   <details class="tools"><summary>What to import</summary>${[["sleep","Sleep"],["wo","Workouts"],...Object.keys(METRICS).map(k=>[k,METRICS[k].n])].map(([k,n])=>sw("m:"+k,!cfg().hide.includes(k),n)).join("")}</details>
   ${native?"":`<details class="tools"><summary>Apple Health permissions</summary><p style="font-size:13.5px">iOS controls these, not this app. On your iPhone open <b>Settings → Apps → Health → Data Access & Devices → Shortcuts</b> and switch readings on or off. This app only ever sees what your shortcut copies.</p></details>`}
-  ${connected()||src.length?B("off","Disconnect Apple Health","sm ghost"):""}</section>`;
+  ${connected()||Object.keys(st.src).length?B("off","Disconnect Apple Health","sm ghost"):""}</section>`;
   return h}
 function trend(l,k){const Wd=320,Ht=130,v=l.filter(o=>o.v!=null).map(o=>o.v);let lo=Math.min(...v),hi=Math.max(...v);const p=Math.max((hi-lo)*.15,hi*.01);lo-=p;hi+=p;const gw=(Wd-34)/l.length,x=i=>34+(i+.5)*gw,y=q=>8+(hi-q)/(hi-lo)*(Ht-16);let path="",pen=0,g="";
   [0,.5,1].forEach(f=>{const q=lo+(hi-lo)*f;g+=`<line x1="34" x2="${Wd}" y1="${y(q)}" y2="${y(q)}" stroke="var(--line)"/><text x="30" y="${y(q)+4}" text-anchor="end" font-size="10.5" fill="var(--mut)">${val(k,q)}</text>`});
@@ -474,7 +485,7 @@ async function importFile(f){
   try{const c=await H.readExport(f,shift(today(),-HDAYS),p=>{const b=$("#hbar");if(b&&reading===job){b.style.width=p+"%";say(p?p+"% read":"Reading…")}},()=>reading!==job);if(!c||reading!==job)return;reading=null;finish(c,"file",[],[])}
   catch(e){if(reading!==job)return;reading=null;sheet(`<h3>Couldn’t read that file</h3><p>${esc(/Health|zip|iOS/.test(e.message)?e.message:"It may be incomplete or not an Apple Health export. Export it again from the Health app.")}</p><button class="btn acc cbig" data-act="close">Close</button>`)}}
 function back(){if(document.visibilityState!=="visible"){left=true;return}if(native){if(ui.tab==="prog")softRender();nsync();return}
-  if(pend()){if(!left)return;ui.tab="prog";if(!ui.pview||ui.pview==="train")ui.pview="health";saveUI();render();pasteSheet();clip(true)}else autoSync()}
+  if(pend()){if(!left)return;ui.tab="prog";if(!ui.pview||ui.pview==="train")ui.pview="recov";saveUI();render();pasteSheet();clip(true)}else autoSync()}
 function autoSync(){if(native){nsync();return}if(!st.on||!cfg().auto||st.via==="file"||pend()||Date.now()-Math.max(st.last,st.tried||0)<108e5||busy()||$("#sheet").classList.contains("on")||$("#timer").classList.contains("on"))return;sync(true)}
 document.addEventListener("visibilitychange",back);addEventListener("pagehide",()=>{left=true});
 
@@ -489,6 +500,8 @@ document.addEventListener("click",e=>{
   else if(k==="met"){ui.hsel=ui.hsel===x.k?"":x.k;saveUI();keepScroll();const d=$("#hdet");if(d)d.scrollIntoView({block:"nearest"})}
   else if(k==="morewo"){ui.hwo=(ui.hwo||6)+20;keepScroll()}
   else if(k==="connect"||(native&&k==="guide"))connect();else if(k==="later"){hello(false);closeSheet()}
+  else if(k==="felt"){const t=today(),o=st.days[t]=st.days[t]||{},v=+x.v;if(o.fe===v)delete o.fe;else o.fe=v;save();keepScroll()}
+  else if(k==="perms"&&droid)call("settings").catch(()=>toast("Open Health Connect from Android Settings"));
   else if(k==="perms")sheet(`<h3>Health permissions</h3><p>iOS keeps these switches, and doesn’t tell apps which ones are off.</p><ol class="cmet"><li>Open the iPhone <b>Settings</b> app.</li><li>Tap <b>Apps → Health → Data Access & Devices</b>.</li><li>Tap <b>Hypertrophy 12</b> and turn on what you want to see.</li><li>Come back here. It syncs again by itself.</li></ol><button class="btn acc cbig" data-act="close">Done</button>`)
   else if(k==="guide")guide();else if(native&&k==="sync")nsync(true);else if(k==="sync"){if(!st.on&&!$("#sheet").classList.contains("on"))guide();else sync()}else if(k==="paste")pasteSheet();else if(k==="pastego")clip();else if(k==="pastebox")importText($("#hpaste").value)
   else if(k==="stop"){reading=null;closeSheet();toast("Stopped. Nothing was changed")}
@@ -518,7 +531,7 @@ document.addEventListener("change",e=>{const t=e.target;if(t.id==="hfile"&&t.fil
 // before a goal changes, write the old goal onto past days that don't have one yet
 document.addEventListener("focusin",e=>{const k=e.target.dataset&&e.target.dataset.hs;if(k==="goalT"||k==="goalR"){const t=today();for(const d in st.days)if(d<t&&st.days[d].st!=null&&!st.days[d].g)st.days[d].g=isTrain(d)?cfg().goalT:cfg().goalR;save()}});
 
-const css=document.createElement("style");css.textContent=`.hgap{margin-bottom:12px}.card.hgap>h3,.card.hgap .cth h3{font-size:22px}.cth{gap:8px;margin-bottom:4px}
+const css=document.createElement("style");css.textContent=`.hgap{margin-bottom:12px}.seg.hv5 button{padding:9px 1px;font-size:clamp(11px,3.3vw,13.5px)}.hfelt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.hfelt button{background:var(--p2);border:1px solid var(--line);border-radius:10px;min-height:50px;padding:5px 1px;font-size:clamp(9.5px,2.75vw,12px);color:var(--mut)}.hfelt b{display:block;color:var(--ink);font-size:16px}.hfelt button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);color:var(--ink)}.card.hgap>h3,.card.hgap .cth h3{font-size:22px}.cth{gap:8px;margin-bottom:4px}
 .hring{position:relative;flex:none;margin:0 auto}.hring svg{width:100%;height:100%;display:block}.hring>div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.05}.hring b{font:800 34px "Barlow Condensed",sans-serif}.hring span{font-size:12px;color:var(--mut)}
 .hsteps{display:flex;gap:16px;align-items:center;margin:8px 0}.hsteps .hring{margin:0}.hfacts{flex:1;display:grid;gap:10px}.hfacts b{display:block;font:800 24px "Barlow Condensed",sans-serif;line-height:1.05}.hfacts span{font-size:12.5px;color:var(--mut)}
 .hbigrow{display:flex;align-items:center;gap:14px;margin:6px 0 10px;font-size:13px}.hbigrow .big{flex:none}.hbigrow small{font-size:20px;color:var(--mut)}
@@ -534,10 +547,10 @@ const css=document.createElement("style");css.textContent=`.hgap{margin-bottom:1
 .hlink{color:var(--acc2)}.pr>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.hhr{flex:none;text-align:right;white-space:nowrap;color:var(--mut);font-size:12.5px}.hhr b{color:var(--ink);font-size:16px}
 .hpre{background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;font:13px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap}.hvar{font-style:normal;color:var(--acc2)}.hcopy{display:flex;align-items:center;gap:8px;background:var(--p2);border-radius:10px;padding:6px 6px 6px 10px;margin:6px 0}.hcopy code{flex:1;overflow-wrap:anywhere;font-size:13px}.hdel{color:var(--red)}.sheet p{margin:6px 0 10px}`;document.head.append(css);
 
-window.HL={tabs:()=>seg("view",ui.pview||"train",VIEWS),view:()=>({sleep:sleepView,steps:stepsView,health:healthView})[ui.pview]?.()||"",
+window.HL={tabs:()=>seg("view",ui.pview||"recov",VIEWS),view:()=>hx(({recov:()=>window.HR?HR.view():"",sleep:sleepView,steps:stepsView,health:healthView})[ui.pview||"recov"]?.()||""),
   backup:()=>cfg().bak&&Object.keys(st.days).length?{health:st}:{},restore:x=>{if(x&&x.v===1&&x.days){st={...blank(),...x,cfg:{...CFG0,...x.cfg}};if(native){if(st.via!=="native")st.on=false;st.full=false}save()}},
   // called by the iPhone app when Apple Health gets new readings while the app is open
-  changed:()=>nsync(),native,share:(name,text)=>call("share",{name,text},600000),restored:()=>{if(native&&hello()&&!connected())helloSheet()},_:{get st(){return st},ready,nextWorkout,importText,fatigue}};
+  changed:()=>nsync(),native,share:(name,text)=>call("share",{name,text},600000),restored:()=>{if(native&&hello()&&!connected())helloSheet()},_:{get st(){return st},save,cfg,connected,native,andWeb,droid,HN,hrvKind:CAP?CAP.hrv:"SDNN",readyCard,goalOf,statHTML,syncBtn,connBtn,syncing:()=>syncing,err:()=>nerr&&hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Now to try again."),latest,sessionTimes,keepScroll,ring,table,B,SG,hm,hs,clock,dn,wd,ago,n0,field,hx,sheet,ready,nextWorkout,importText,fatigue}};
 if(ui.tab==="prog")render();
 // opened again by the shortcut's last step
 if(native)nstart();else if(pend()){left=true;back()}else setTimeout(autoSync,1200);

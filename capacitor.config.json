@@ -1,0 +1,7 @@
+{
+  "appId": "app.hypertrophy12.gym",
+  "appName": "Hypertrophy 12",
+  "webDir": "www",
+  "backgroundColor": "#0d1110",
+  "plugins": { "SystemBars": { "style": "DARK" } }
+}

@@ -15,6 +15,12 @@ Your workouts, food and weigh-ins are saved on your phone only, never in this re
 
 Recipes stay credited and linked to their creators. Only facts are stored (name, amounts, times, macros), never a creator's written method.
 
+## Health & Recovery
+- Progress > Recovery shows readiness, steps, sleep, heart readings, energy burned, calorie balance and history. Food has the same calorie balance card.
+- On the website, readings are typed in by hand, or come from an iPhone Shortcut or export file. A website can't read HealthKit or Health Connect.
+- The installed iPhone and Android apps sync by themselves. See `NATIVE-BUILD.md`.
+- Every number is marked Measured, Imported, By hand or Estimated.
+
 ## Apple Health
 - `health.js` reads the text from an iPhone Shortcut, or Apple's own Health export file, in Progress > Sleep / Steps / Health.
 - Health data stays in the phone's browser storage. It is never sent to this repository or anywhere else, and it is left out of backups unless you switch that on.
