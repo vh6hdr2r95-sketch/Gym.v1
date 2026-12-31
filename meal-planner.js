@@ -138,9 +138,11 @@ function prefCost(r,pf){let x=0;if(!pf)return 0;
   if(pf.local)x+=.15*(1-localShare(r,pf.asian));
   return x}
 function rank(recipes,type,target,mode,o={}){
-  const l=pool(recipes,type).filter(r=>!(o.skip&&o.skip.has(r.id))).map(r=>{const v=mode==="orig"?scaled(r,1):bestScale(r,target,.5,type==="main"?2:1.5);return {r,v,e:err(v.m,target)+prefCost(r,o.pf)}}).sort((a,b)=>a.e-b.e);
+  // o.ok: hard rule on what may be suggested (cuisines). o.extra: small nudge towards variety, never part of the match %
+  const pc=r=>prefCost(r,o.pf)+(o.extra?o.extra(r):0);
+  const l=pool(o.ok?recipes.filter(r=>o.ok(r,type)):recipes,type).filter(r=>!(o.skip&&o.skip.has(r.id))).map(r=>{const v=mode==="orig"?scaled(r,1):bestScale(r,target,.5,type==="main"?2:1.5);return {r,v,e:err(v.m,target)+pc(r)}}).sort((a,b)=>a.e-b.e);
   const top=l.slice(0,o.n||40);
-  if(mode==="opt")top.forEach(x=>{x.v=optimise(x.r,target);x.e=err(x.v.m,target)+prefCost(x.r,o.pf)});
+  if(mode==="opt")top.forEach(x=>{x.v=optimise(x.r,target);x.e=err(x.v.m,target)+pc(x.r)});
   top.forEach(x=>x.match=match(x.v.m,target));
   return top.sort((a,b)=>a.e-b.e);
 }
@@ -178,18 +180,20 @@ function plan(recipes,slots,rem,cfg={}){
   const S0=slots.map(s=>({...s}));S0.forEach(s=>{if(s.rid&&!by.has(s.rid)){s.rid=null;s.v=null;s.pick=s.lock=false}});
   allocate(S0,R,cfg);let best=null;
   const starts=cfg.keep?1:3;
+  // variety: avoid dishes from nearby days, and spread the chosen cuisines across the day's main meals
+  const near=(r,s,S)=>{let x=cfg.recent&&cfg.recent.get(r.id)||0;if(cfg.group&&s.type==="main"){const g=cfg.group(r);if(g){x+=(cfg.recentG&&cfg.recentG.get(g)||0);S.forEach(o=>{if(o!==s&&o.type==="main"&&o.rid&&cfg.group(by.get(o.rid))===g)x+=.05})}if(cfg.favour&&cfg.favour(r))x-=.06}return x};
   for(let k=0;k<starts;k++){
     const S=S0.map(s=>({...s})),used=()=>new Set(S.filter(s=>s.rid).map(s=>s.rid));
     S.forEach(s=>{if(s.lock&&s.v)return;const md=s.mode||mode;
       if(s.rid&&(s.pick||cfg.keep)){s.v=portion(by.get(s.rid),s.t,md);return}
-      s.rid=null;s.v=null;const c=rank(recipes,s.type,s.t,md,{pf:cfg.pf,skip:used(),n:12}),x=c[Math.min(k,c.length-1)];if(x){s.rid=x.r.id;s.v=x.v}});
+      s.rid=null;s.v=null;const c=rank(recipes,s.type,s.t,md,{pf:cfg.pf,ok:cfg.ok,extra:r=>near(r,s,S),skip:used(),n:12}),x=c[Math.min(k,c.length-1)];if(x){s.rid=x.r.id;s.v=x.v}});
     for(let pass=0;pass<5;pass++){let moved=false;
       S.forEach(s=>{if(s.lock&&s.v||!s.rid)return;const others=sub(total(S),s.v.m),t=nonneg(sub(R,others)),md=s.mode||mode,lim=type=>type==="main"?1:1;
         // stay near this slot's share so one meal never swallows the day
         const goal={};K.forEach(x=>goal[x]=clamp(t[x],s.t[x]*.55,s.t[x]*1.6+(lim(s.type)-1)));
-        const cost=(v,r)=>err(add(others,v.m),R)+.12*err(v.m,s.t)+prefCost(r,cfg.pf)*.5;
+        const cost=(v,r)=>err(add(others,v.m),R)+.12*err(v.m,s.t)+(prefCost(r,cfg.pf)+(cfg.keep?0:near(r,s,S)))*.5;
         const r0=by.get(s.rid);let cand=[{r:r0,v:portion(r0,goal,md)},{r:r0,v:s.v}];
-        if(!s.pick&&!cfg.keep){const sk=used();sk.delete(s.rid);cand=cand.concat(rank(recipes,s.type,goal,md,{pf:cfg.pf,skip:sk,n:20}))}
+        if(!s.pick&&!cfg.keep){const sk=used();sk.delete(s.rid);cand=cand.concat(rank(recipes,s.type,goal,md,{pf:cfg.pf,ok:cfg.ok,extra:r=>near(r,s,S),skip:sk,n:20}))}
         let b=null;cand.forEach(x=>{const c=cost(x.v,x.r);if(!b||c<b.c-1e-6)b={...x,c}});
         if(b.r.id!==s.rid||Math.abs(b.v.m.k-s.v.m.k)>1){moved=true;s.rid=b.r.id;s.v=b.v}});
       if(!moved)break}
@@ -208,7 +212,7 @@ function rebalance(recipes,slots,rem,cfg={}){
 // options for one slot, scored on how well the WHOLE day fits with that choice
 function options(recipes,slots,ix,rem,cfg={},n=8){
   const s=slots[ix],R=nonneg(rem),others=slots.reduce((a,x,i)=>i!==ix&&x.v?add(a,x.v.m):a,zero()),t=nonneg(sub(R,others)),sk=new Set(slots.filter(x=>x.rid).map(x=>x.rid));
-  const tt=t.k<60?s.t||t:t;return rank(recipes,s.type,tt,s.mode||cfg.mode||"scale",{pf:cfg.pf,skip:sk,n:Math.max(n,30)}).slice(0,n).map(x=>({...x,day:match(add(others,x.v.m),R)}));
+  const tt=t.k<60?s.t||t:t;return rank(recipes,s.type,tt,s.mode||cfg.mode||"scale",{pf:cfg.pf,ok:cfg.ok,extra:cfg.recent?r=>cfg.recent.get(r.id)||0:null,skip:sk,n:Math.max(n,30)}).slice(0,n).map(x=>({...x,day:match(add(others,x.v.m),R)}));
 }
 
 /* ---------- reading pasted recipes ---------- */

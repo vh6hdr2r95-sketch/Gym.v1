@@ -374,6 +374,8 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.35em}
 .fgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));align-items:end;gap:0 10px}
 .seg{flex-wrap:wrap}.seg button{flex:1 1 0;min-width:max-content}
 .cth{flex-wrap:wrap}
+.chip{max-width:100%}.chips>.chip{white-space:normal;text-align:left}.chip.cu small{margin-left:6px;font-size:11.5px;font-weight:500;opacity:.7}.chip.cu.inc{border-style:dashed;box-shadow:none}
+.cuact{margin-bottom:10px}#cud summary .ccount{margin-left:6px}
 .logo{flex:none}.top h1{font-size:clamp(21px,6.6vw,24px);white-space:nowrap}.top>div:nth-child(2){flex:none;max-width:calc(100% - 118px)}.top .sync{flex:0 1 auto}
 .days button{padding:8px 6px;overflow-wrap:break-word}
 .days button small{overflow:visible;text-overflow:clip;white-space:nowrap;line-height:1.3}
@@ -1057,7 +1059,7 @@ addEventListener("pointerup",e=>{if(!pdCk)return;const p=pdCk;pdCk=null;if(Math.
 addEventListener("pointercancel",()=>{pdCk=null},true);
 
 /* ---- diagnostics: errors are kept in your own private record so Claude can read them ---- */
-const APPV="h12-offline-2026-12-31-c";let diagQ=[],diagT=null,diagN=0;
+const APPV="h12-offline-2026-12-31-d";let diagQ=[],diagT=null,diagN=0;
 function diag(k,m){try{if(diagN++>80)return;diagQ.push({k,m:String(m).slice(0,600),at:Date.now(),v:APPV});clearTimeout(diagT);diagT=setTimeout(sendDiag,2000)}catch(e){}}
 async function sendDiag(){
   if(mode!=="db"||!db||!diagQ.length)return;
@@ -1270,8 +1272,8 @@ setInterval(dayRoll,30000);document.addEventListener("visibilitychange",()=>{if(
 
 function renderFood(){
   const dt=ui.fdate||today(),day=peekDay(dt),t=totals(day),g=goals(),rem=g.kcal-t.kcal,isT=dt===today();
-  const dayName=isT?"Today":dt===addDays(today(),-1)?"Yesterday":parseD(dt).toLocaleDateString(undefined,{weekday:"long"});
-  let h=`<div class="fdate"><button class="btn sm" data-fa="prevday" aria-label="Previous day">‹</button><div><b>${esc(dayName)}</b><span class="mut">${parseD(dt).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}</span></div><button class="btn sm" data-fa="nextday" aria-label="Next day" ${isT?"disabled":""}>›</button><button class="btn sm" data-fa="goals">Goals</button></div>`;
+  const dayName=isT?"Today":dt===addDays(today(),1)?"Tomorrow":dt===addDays(today(),-1)?"Yesterday":parseD(dt).toLocaleDateString(undefined,{weekday:"long"});
+  let h=`<div class="fdate"><button class="btn sm" data-fa="prevday" aria-label="Previous day">‹</button><div><b>${esc(dayName)}</b><span class="mut">${parseD(dt).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}</span></div><button class="btn sm" data-fa="nextday" aria-label="Next day" ${dt>=(ui.fview==="plan"?addDays(today(),6):today())?"disabled":""}>›</button><button class="btn sm" data-fa="goals">Goals</button></div>`;
   if(window.CB){if(ui.fview&&ui.fview!=="log"){$main.innerHTML=CB.tabs()+(ui.fview==="plan"?h:"")+CB.render();return}h=CB.tabs()+h}
   if(g.unset)h+=`<div class="note">Set your calorie and protein goals so the numbers below mean something. <button class="btn sm acc" data-fa="goals" style="margin-left:6px">Set goals</button></div>`;
   const pct=Math.min(1,t.kcal/Math.max(1,g.kcal)),C=2*Math.PI*44,over=rem<0;
@@ -1461,7 +1463,7 @@ function calcGoalsUI(){const o={w:num($("#gw").value),h:num($("#gh").value),a:nu
 document.addEventListener("click",e=>{
   const a=e.target.closest("[data-fa]");if(!a)return;const fa=a.dataset.fa;
   const dt=ui.fdate||today();
-  if(fa==="prevday"||fa==="nextday"){ui.fdate=addDays(dt,fa==="prevday"?-1:1);if(ui.fdate>today())ui.fdate=today();saveUI();render();return}
+  if(fa==="prevday"||fa==="nextday"){ui.fdate=addDays(dt,fa==="prevday"?-1:1);const mx=ui.fview==="plan"?addDays(today(),6):today();if(ui.fdate>mx)ui.fdate=mx;saveUI();render();return}
   if(fa==="goals")return openGoals();
   if(fa==="gcalc")return calcGoalsUI();
   if(fa==="gsave"){const k=num($("#gk").value),p=num($("#gp").value),c=num($("#gc").value),f=num($("#gf").value),w=num($("#gwt").value);if(!(k>800)){toast("Enter a calorie goal");return}
@@ -1533,6 +1535,7 @@ let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth===lastW)return
 }
 </script>
 <script src="meal-planner.js"></script>
+<script src="cuisines.js"></script>
 <script src="cookbook.js"></script>
 <script src="health.js"></script>
 </body>
