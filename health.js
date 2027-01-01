@@ -254,7 +254,7 @@ if(typeof window!=="undefined"&&window.H12)(function(){
 "use strict";
 const H=window.HealthData,{ui,$,esc,num,today,parseD,busy,saveUI,DAYS,WEEKS,SFULL,DOWL}=window.H12,{METRICS,shift,slept}=H;
 const LS="h12-health",PEND="h12-health-pending",SC="H12 Health",HDAYS=400;
-const SHARED="H12 Health Sync Access",INSTALL="https://www.icloud.com/shortcuts/e21baddff980452c8d09bd8219e68686"; // the ready-made shortcut. Its name here must match exactly
+const SHARED="H12 Health Sync Access",INSTALL="https://www.icloud.com/shortcuts/2693eb69401a48e6bd5991a1930cc402"; // the ready-made shortcut. Its name here must match exactly
 const EXTRA=["ex","rr","ox","vo","bf","wo"]; // not used by the Recovery screen, so not kept unless switched on in Settings > What to import
 const CFG0={goalT:10000,goalR:10000,sleep:480,wakeT:"",wakeR:"",wind:15,extra:15,auto:true,cool:15,bak:false,hide:[...EXTRA],prio:[]};
 const blank=()=>({v:1,on:false,last:0,via:"",cfg:{...CFG0},days:{},seg:{},wo:[],src:{}});
