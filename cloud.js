@@ -17,7 +17,7 @@ async function inspect(c){const r=await api(c,"");if(r.private!==true)fail("cpub
 // this repository gets cleared, so it must be a dedicated one: a README and this app's uploads only
 const onlyOurs=tree=>{if(tree.some(x=>!(x.type==="blob"&&(FILE.test(x.path)||/^README(\.md)?$/i.test(x.path)))))fail("cused")};
 const Cloud={
-  on:()=>!!load(),repo:()=>(load()||{}).repo||"",
+  on:()=>!!load(),repo:()=>(load()||{}).repo||"",key:()=>(load()||{}).key||"", // only for "Copy my key", so it can be pasted into your own shortcut
   async connect(repo,key){
     repo=String(repo).trim().replace(/^https?:\/\/github\.com\//i,"").replace(/(\.git)?\/*$/,"");key=String(key).trim();
     if(!/^[\w-]+\/[\w.-]+$/.test(repo))fail("cname");if(!/^github_pat_\w{20,}$/.test(key))fail("ckind"); // only keys that can be limited to one repository

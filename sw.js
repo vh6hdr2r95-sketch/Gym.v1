@@ -1,5 +1,5 @@
 // Keeps the gym app working with no internet. Bump VERSION when the app changes.
-const VERSION = "h12-offline-2027-01-01-a";
+const VERSION = "h12-offline-2027-01-02-a";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./zxing.min.js",
   "./meal-planner.js", "./cuisines.js", "./cookbook.js", "./energy.js", "./native-health.js", "./cloud.js", "./health.js", "./recovery.js", "./recipes.json", "./ingredients.json", "./creators.json", "./sources.json"];
 const COOKBOOK = "h12-cookbook"; // newest downloaded recipe database, kept across app updates
