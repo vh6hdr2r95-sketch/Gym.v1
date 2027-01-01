@@ -1528,7 +1528,11 @@ if(!ui.day||!DAY_IDX.hasOwnProperty(ui.day)){const nx=dayList().find(d=>!sessDon
 pickOpen();
 if(!["train","food","prog","body","plan"].includes(ui.tab))ui.tab="train";
 saveUI();render();tick();connect();
-if("serviceWorker" in navigator&&window.isSecureContext&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())){navigator.serviceWorker.register("sw.js").catch(()=>{})}
+if("serviceWorker" in navigator&&window.isSecureContext&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())){
+  // tells people when a new version is ready. Nothing reloads until they tap, so a set being typed is never lost
+  const sw=navigator.serviceWorker,had=!!sw.controller;let seen=Date.now();
+  sw.addEventListener("controllerchange",()=>{if(!had||$("#upd"))return;const e=document.createElement("section");e.id="upd";e.className="card";e.style.marginBottom="12px";e.setAttribute("role","status");e.innerHTML='<p style="margin:0 0 8px"><b>A new version is ready.</b> Your data stays as it is.</p><button class="btn acc">Update now</button>';e.querySelector("button").onclick=()=>{saveLocal();location.reload()};$("#main").before(e)});
+  sw.register("sw.js").then(r=>document.addEventListener("visibilitychange",()=>{if(r&&document.visibilityState==="visible"&&Date.now()-seen>6e5){seen=Date.now();r.update().catch(()=>{})}})).catch(()=>{})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 // helpers shared with cookbook.js
 window.H12={ui,$,esc,num,today,parseD,busy,saveUI,r1,fmonth,MEALS,DAYS,WEEKS,SFULL,DOWL};
