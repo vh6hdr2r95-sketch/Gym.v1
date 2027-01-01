@@ -2,8 +2,8 @@
  "version": 1,
  "help": "To add a website, copy an 'auto' entry, give it a new id, name and url, and list its creator in creators.json. Optional: include / exclude (regular expressions on page addresses), sitemaps, delay (seconds between pages).",
  "schedule": "1st of each month",
- "lastRun": "2026-12-30",
- "lastOk": "2026-12-30",
+ "lastRun": "2027-01-01",
+ "lastOk": "2027-01-01",
  "sources": [
   {
    "id": "banhminseo",
@@ -16,16 +16,16 @@
    "status": "ok",
    "recipes": 153,
    "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
-   "lastRun": "2026-12-30",
+   "lastRun": "2027-01-01",
    "found": 154,
-   "lastOk": "2026-12-30",
+   "lastOk": "2027-01-01",
    "remaining": 0,
    "last": {
-    "added": 151,
-    "updated": 2,
+    "added": 0,
+    "updated": 0,
     "unchanged": 0,
     "duplicates": 0,
-    "review": 137,
+    "review": 0,
     "noRecipe": 0,
     "failed": 0
    }
@@ -38,22 +38,22 @@
    "mode": "auto",
    "note": "Its robots.txt turns away named AI crawlers. This updater is a plain script reading public recipe data, which it allows.",
    "delay": 2,
-   "status": "ok",
-   "recipes": 206,
+   "status": "failed",
+   "recipes": 216,
    "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
-   "lastRun": "2026-12-30",
+   "lastRun": "2027-01-01",
    "found": 870,
-   "error": "https://mealprepmanual.com/a-not-so-brief-rundown-on-supplementation/: HTTP Error 429: Too Many Requests",
+   "error": "https://mealprepmanual.com/steak-fajita-bowls/: HTTP Error 429: Too Many Requests",
    "lastOk": "2026-12-30",
    "remaining": 0,
    "last": {
-    "added": 206,
+    "added": 10,
     "updated": 0,
     "unchanged": 0,
     "duplicates": 0,
-    "review": 5,
-    "noRecipe": 155,
-    "failed": 509
+    "review": 0,
+    "noRecipe": 0,
+    "failed": 8
    }
   },
   {
@@ -67,17 +67,17 @@
    "status": "ok",
    "recipes": 617,
    "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
-   "lastRun": "2026-12-30",
+   "lastRun": "2027-01-01",
    "found": 675,
-   "lastOk": "2026-12-30",
+   "lastOk": "2027-01-01",
    "remaining": 0,
    "last": {
-    "added": 612,
-    "updated": 5,
+    "added": 0,
+    "updated": 0,
     "unchanged": 0,
-    "duplicates": 2,
-    "review": 31,
-    "noRecipe": 56,
+    "duplicates": 0,
+    "review": 0,
+    "noRecipe": 0,
     "failed": 0
    }
   },
@@ -91,7 +91,7 @@
    "delay": 2,
    "status": "link-only",
    "recipes": 0,
-   "lastRun": "2026-12-30"
+   "lastRun": "2027-01-01"
   },
   {
    "id": "macrochef",
@@ -104,7 +104,7 @@
    "status": "failed",
    "recipes": 0,
    "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
-   "lastRun": "2026-12-30",
+   "lastRun": "2027-01-01",
    "error": "HTTP Error 403: Forbidden",
    "remaining": 0,
    "last": {
@@ -128,17 +128,17 @@
    "status": "ok",
    "recipes": 827,
    "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
-   "lastRun": "2026-12-30",
+   "lastRun": "2027-01-01",
    "found": 1203,
-   "lastOk": "2026-12-30",
+   "lastOk": "2027-01-01",
    "remaining": 0,
    "last": {
-    "added": 827,
+    "added": 0,
     "updated": 0,
     "unchanged": 0,
-    "duplicates": 5,
-    "review": 107,
-    "noRecipe": 371,
+    "duplicates": 0,
+    "review": 0,
+    "noRecipe": 0,
     "failed": 0
    }
   },
@@ -151,24 +151,24 @@
    "note": "",
    "delay": 2,
    "status": "ok",
-   "recipes": 325,
+   "recipes": 382,
    "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
    "sitemaps": [
     "https://masonfit.com/sitemap_index.xml"
    ],
-   "lastRun": "2026-12-30",
+   "lastRun": "2027-01-01",
    "found": 497,
    "error": "https://masonfit.com/breakfast-roll-ups/: HTTP Error 429: Too Many Requests",
-   "lastOk": "2026-12-30",
+   "lastOk": "2027-01-01",
    "remaining": 0,
    "last": {
-    "added": 323,
-    "updated": 2,
+    "added": 57,
+    "updated": 0,
     "unchanged": 0,
-    "duplicates": 1,
-    "review": 6,
-    "noRecipe": 25,
-    "failed": 146
+    "duplicates": 0,
+    "review": 1,
+    "noRecipe": 6,
+    "failed": 83
    }
   },
   {
@@ -180,19 +180,19 @@
    "note": "",
    "delay": 2,
    "status": "ok",
-   "recipes": 360,
+   "recipes": 367,
    "exclude": "/(category|tag|author|about|contact|privacy|shop|product|cart|blog-cookbook|health-tips|page)/",
-   "lastRun": "2026-12-30",
-   "found": 3633,
-   "lastOk": "2026-12-30",
+   "lastRun": "2027-01-01",
+   "found": 3649,
+   "lastOk": "2027-01-01",
    "remaining": 0,
    "last": {
-    "added": 355,
-    "updated": 4,
-    "unchanged": 1,
+    "added": 7,
+    "updated": 0,
+    "unchanged": 0,
     "duplicates": 0,
-    "review": 2,
-    "noRecipe": 3223,
+    "review": 0,
+    "noRecipe": 46,
     "failed": 0
    }
   },
@@ -207,9 +207,9 @@
    "status": "ok",
    "recipes": 0,
    "include": "/blogs/",
-   "lastRun": "2026-12-30",
+   "lastRun": "2027-01-01",
    "found": 3,
-   "lastOk": "2026-12-30",
+   "lastOk": "2027-01-01",
    "remaining": 0,
    "last": {
     "added": 0,
@@ -217,7 +217,7 @@
     "unchanged": 0,
     "duplicates": 0,
     "review": 0,
-    "noRecipe": 2,
+    "noRecipe": 0,
     "failed": 0
    }
   },
@@ -232,17 +232,17 @@
    "status": "ok",
    "recipes": 9,
    "include": "recipe",
-   "lastRun": "2026-12-30",
+   "lastRun": "2027-01-01",
    "found": 3031,
-   "lastOk": "2026-12-30",
+   "lastOk": "2027-01-01",
    "remaining": 0,
    "last": {
-    "added": 9,
+    "added": 0,
     "updated": 0,
     "unchanged": 0,
     "duplicates": 0,
     "review": 0,
-    "noRecipe": 21,
+    "noRecipe": 0,
     "failed": 0
    }
   },
@@ -256,7 +256,7 @@
    "delay": 2,
    "status": "manual",
    "recipes": 0,
-   "lastRun": "2026-12-30"
+   "lastRun": "2027-01-01"
   },
   {
    "id": "social",
@@ -268,7 +268,7 @@
    "delay": 2,
    "status": "manual",
    "recipes": 0,
-   "lastRun": "2026-12-30"
+   "lastRun": "2027-01-01"
   }
  ]
 }
