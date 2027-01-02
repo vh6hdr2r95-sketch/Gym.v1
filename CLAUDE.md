@@ -13,7 +13,7 @@ Plain HTML/JS gym, food and recovery app. No framework or build step. `main` is 
 To undo a release, revert it in a new pull request and give `sw.js` a new `VERSION`. Never force-push `main`.
 
 ## Must not break
-- Saved data on people's phones: `h8-v1` (workouts, food, body, program), `h8-ui`, `h8-timer`, `h12-health`, `h12-cloud`. Never rename or clear these keys. If a format must change, read the old one and convert it.
+- Saved data on people's phones: `h8-v1` (workouts, food, body, program), `h8-ui`, `h8-timer`, `h12-health`, `h12-cloud`. Also the IndexedDB database `h12-photos` (progress photos), which must never be uploaded, synced or added to backups. Never rename or clear these keys. If a format must change, read the old one and convert it.
 - All existing features, designs and settings, unless the owner asks for their removal.
 - iPhone Safari, Android Chrome, offline use and Add to Home Screen.
 - Calorie targets and the training program never change without the user's approval.

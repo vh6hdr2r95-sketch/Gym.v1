@@ -315,7 +315,24 @@ document.addEventListener("change",e=>{const t=e.target,c=cfg();
   if(t.dataset&&t.dataset.csel){t.checked?sel.add(t.dataset.csel):sel.delete(t.dataset.csel);const n=$("#cseln");if(n)n.textContent=sel.size+" selected";return}
   if(t.id==="ishot"&&t.files[0]){const rd=new FileReader();rd.onload=()=>{imp.shot=rd.result;drawImport()};rd.readAsDataURL(t.files[0]);return}
   if(t.id==="ifile"&&t.files[0])importFile(t.files[0])});
-window.CB={tabs:()=>seg("tab",ui.fview||"log",[["log","Log"],["plan","Planner"],["cook","Cookbook"]]),render:()=>ui.fview==="plan"?planner():cook(),check,_:{get ALL(){return ALL},get DB(){return DB}}};
+/* ---------- for the trainer: picks from this cookbook only, with the recipe's own macros ---------- */
+const toToday=()=>{if(ui.fdate&&ui.fdate!==today()){ui.fdate="";saveUI()}};
+// o: {type, hp (protein first), have (ingredient words), goal, skip (recipe ids already shown), n}
+function suggest(o){
+  toToday();const type=o.type||"main",L=left(today()),used=L.k<80,have=(o.have||[]).filter(Boolean),c=cfg();if(!ALL.length)return {list:[],left:L,used,loading:!loadErr};
+  let t=share(type);if(type==="main"&&!used&&t.k<400){const s=Math.min(1,Math.max(400,Math.min(L.k,900))/L.k);t={k:L.k*s,p:Math.max(0,L.p)*s,c:Math.max(0,L.c)*s,f:Math.max(0,L.f)*s}}
+  const old=recent(today()).recent,fav=store().fav,top=type==="main"?2:1.5,cap=used?200:L.k+25,out=[];let pool=M.pool(ALL.filter(r=>cuOk(r,type)),type);if(type!=="snack")pool=pool.filter(r=>typeOf(r)===type);if(c.pf.maxTime)pool=pool.filter(r=>!mins(r)||mins(r)<=c.pf.maxTime);
+  for(const r of pool){if(o.skip&&o.skip.has(r.id))continue;let v=used||c.mode==="orig"?M.scaled(r,1):M.bestScale(r,t,.5,top);
+    if(v.m.k>cap){const s=Math.floor(cap/r.k*20)/20;if(s<.5)continue;v=M.scaled(r,s)}
+    const need=Math.max(0,L.p),dens=r.p*4/r.k,n=M.match(v.m,t);let sc=used?dens:n/100;const ing=have.length?(r.name+" "+r.ing.map(i=>i.t).join(" ")).toLowerCase():"",got=have.filter(h=>ing.includes(h.replace(/(es|s)$/,"")));
+    if(have.length){if(!got.length)continue;sc+=1.5*got.length/have.length}
+    if(o.hp){if(dens<.25)continue;sc+=1.2*Math.min(1,v.m.p/Math.max(need,20))+dens}
+    if(o.goal==="cut")sc+=.3*dens;else if(o.goal==="bulk")sc+=.15*Math.min(1,v.m.k/Math.max(1,t.k));
+    out.push({r,v,n,got,sc:sc+(fav[r.id]?.05:0)-(old.get(r.id)||0)})}
+  out.sort((a,b)=>b.sc-a.sc);return {list:out.slice(0,o.n||4).map(x=>({id:x.r.id,name:x.r.name,by:crName(x.r),mins:mins(x.r),s:x.v.s,m:x.v.m,n:x.n,got:x.got,portion:portionTxt(x.r,x.v),src:MS[x.r.macroSrc]||"Macros"})),total:out.length,left:L,used,cu:limited()?cuText():""}}
+function show(id,s){const r=byId.get(id);if(!r)return;toToday();ui.tab="food";ui.fview="cook";saveUI();render();scrollTo(0,0);openRec(id,{mode:"scale"});if(s){det.mode="man";det.v=M.scaled(r,s);det.v.mode="scale";drawRec()}}
+function logSug(id,s){const r=byId.get(id);if(!r)return;toToday();openLog(r,M.scaled(r,s||1),typeOf(r),null)}
+window.CB={suggest,show,log:logSug,have:x=>{if(x){cfg().pf.have=x;save()}return cfg().pf.have||[]},tabs:()=>seg("tab",ui.fview||"log",[["log","Log"],["plan","Planner"],["cook","Cookbook"]]),render:()=>ui.fview==="plan"?planner():cook(),check,_:{get ALL(){return ALL},get DB(){return DB}}};
 addEventListener("online",()=>{if(DB)J("./recipes.json").then(d=>{if((d.rev||0)>(DB.rev||0)){DB=d;keep(d);index();if(ui.tab==="food")laterRender()}}).catch(()=>{})});
 if(ui.tab==="food")again();load();
 })();

@@ -355,7 +355,13 @@ async function nstart(){
 function nextWorkout(){for(let i=0;i<8;i++){const d=shift(today(),i),id=wkOn(d),n=wkNo(d);if(id&&n>=1&&n<=WEEKS.length&&!sessDone(n,id))return {d,id,n,s:W(n).s[id]||{},dl:!!WEEKS[n-1].dl}}return null}
 // share of lifts whose recorded RIR says you're finishing closer to failure than planned, or losing strength
 function fatigue(){let seen=0,hit=0;const names=[];const n=Math.min(WEEKS.length,Math.max(1,curWeek()));DAYS.forEach(d=>d.ex.forEach(ex=>{const nm=exName(n,d.id,ex);if(names.includes(nm))return;const ses=sessionsOf(n+1>WEEKS.length?WEEKS.length:n+1,d.id,ex,nm);if(ses.length<2||ses[0].past||n-ses[0].n>2)return;if(!ses[0].l.some(x=>num(x.rir)!=null))return;seen++;if(fatigued(ses[0],ses[1])){hit++;names.push(nm)}}));return {v:seen>=3?Math.min(1,hit/seen*2):null,seen,hit,names}}
-const ready=(d=today())=>{const f=fatigue();return {...H.readiness(st.days,d,{target:cfg().sleep,fatigue:f.v,felt:st.days[d]&&st.days[d].fe}),f}};
+// the morning check-in (energy, sleep quality, stress, soreness) feeds the same "How you feel" part of the score as the 1-5 buttons
+const ciScore=c=>H.clamp((62+((c.q||3)-3)*7+((c.en||3)-3)*9-({some:8,lots:20}[c.sore]||0)-((c.st||3)-3)*5)/104*100,0,100);
+const ready=(d=today())=>{const f=fatigue(),o=st.days[d]||{};return {...H.readiness(st.days,d,{target:cfg().sleep,fatigue:f.v,felt:o.ci?5-ciScore(o.ci)/25:o.fe}),f}};
+function saveCheck(c,mins){const t=today(),o=st.days[t]=st.days[t]||{};o.ci=c;o.fe=H.clamp(Math.round(5-ciScore(c)/25),1,5);
+  // typed hours are only used when no device recorded the night, and a synced night replaces them later
+  if(mins!=null&&(!o.s||o.s.o==="h")){const now=new Date(),w=t2m(isTrain(t)?cfg().wakeT:cfg().wakeR),e=parseD(t);e.setMinutes(w!=null&&w<now.getHours()*60+now.getMinutes()?w:now.getHours()*60+now.getMinutes());o.s={a:mins,u:mins,b:e.getTime()-mins*6e4,e:e.getTime(),src:"Morning check-in",o:"h"};delete st.seg[t]}
+  return save()}
 
 const FELT=["Fresh","Good","OK","Tired","Exhausted"];
 const feltHTML=()=>{const v=(st.days[today()]||{}).fe;return `<div class="fsec">How do you feel today?</div><div class="hfelt" role="group" aria-label="Fatigue today">${FELT.map((t,i)=>`<button data-hl="felt" data-v="${i+1}" aria-pressed="${v===i+1}"><b>${i+1}</b>${t}</button>`).join("")}</div>`};
@@ -367,12 +373,14 @@ const connBtn=()=>`<div class="cacts">${andWeb?"":B("guide",`Connect Apple Healt
 /* ---------- sleep ---------- */
 const wakeAvg=tr=>{const l=[];for(let i=0;i<28;i++){const d=shift(today(),-i),s=st.days[d]&&st.days[d].s;if(s&&isTrain(d)===tr){const x=new Date(s.e);l.push(x.getHours()*60+x.getMinutes())}}return l.length>=3?Math.round(H.mean(l)/5)*5:null};
 const t2m=t=>{const m=/^(\d\d):(\d\d)$/.exec(t||"");return m?+m[1]*60+ +m[2]:null};
+// after midnight and before 4 am, "tonight" is still the night before today
+function bedPlan(){const early=new Date().getHours()<4,tm=early?today():shift(today(),1),id=wkOn(tm),tr=!!id,set=t2m(tr?cfg().wakeT:cfg().wakeR),avg=wakeAvg(tr),wake=set??avg,lab=tr?SFULL[id]:"rest day";if(wake==null)return {wake,lab,early};
+  const db=H.sleepDebt(st.days,today(),cfg().sleep);return {wake,lab,set,early,...H.bedtime({wake,target:cfg().sleep,training:tr,extra:cfg().extra,debt:db.n>=3?db.min:0,wind:cfg().wind})}}
 function bedCard(){
-  const tm=shift(today(),1),id=wkOn(tm),tr=!!id,set=t2m(tr?cfg().wakeT:cfg().wakeR),avg=wakeAvg(tr),wake=set??avg,lab=tr?SFULL[id]:"rest day";
+  const b=bedPlan(),{wake,lab,set}=b;
   if(wake==null)return `<section class="hero"><div class="blk">TONIGHT</div><h2>Set your wake-up time</h2><p class="mut" style="margin:4px 0 10px">Tomorrow: ${esc(lab)}. Your bedtime is worked out from this and your Program calendar.</p><div class="fgrid">${field("Training days","wakeT","time",cfg().wakeT)}${field("Rest days","wakeR","time",cfg().wakeR)}</div></section>`;
-  const db=H.sleepDebt(st.days,today(),cfg().sleep),b=H.bedtime({wake,target:cfg().sleep,training:tr,extra:cfg().extra,debt:db.n>=3?db.min:0,wind:cfg().wind});
   const bits=[`${hm(cfg().sleep)} target`,b.ex?`${b.ex} min extra for training`:"",b.catchUp?`${b.catchUp} min to catch up`:"",b.wind?`${b.wind} min to fall asleep`:""].filter(Boolean);
-  return `<section class="hero"><div class="blk">BE IN BED TONIGHT BY</div><h2 id="hbed">${clockM(b.at)}</h2><div style="font-weight:600">Tomorrow: ${esc(lab)} · wake ${clockM(wake)}</div><p class="mut" style="margin:4px 0 0;font-size:13px">${bits.join(" + ")}.${set==null?" Wake time is your recent average: set your own below.":""} Changes when you move workouts in Program.</p></section>`}
+  return `<section class="hero"><div class="blk">BE IN BED TONIGHT BY</div><h2 id="hbed">${clockM(b.at)}</h2><div style="font-weight:600">${b.early?"Today":"Tomorrow"}: ${esc(lab)} · wake ${clockM(wake)}</div><p class="mut" style="margin:4px 0 0;font-size:13px">${bits.join(" + ")}.${set==null?" Wake time is your recent average: set your own below.":""} Changes when you move workouts in Program.</p></section>`}
 function hypno(d,s){const l=st.seg[d];if(!l||!l.length)return "";const T=l[l.length-1][2],Wd=320,row={w:0,r:1,c:2,u:2,d:3},h=22,x=m=>m/T*Wd;
   const step=T>300?120:60,b=new Date(s.b),t0=(60-b.getMinutes())%60;let ax="";for(let m=t0;m<T-15;m+=step)if(x(m)>12)ax+=`<text x="${x(m)}" y="${h*4+15}" text-anchor="middle" font-size="10.5" fill="var(--mut)">${new Date(s.b+m*6e4).toLocaleTimeString([],{hour:"numeric"})}</text>`;
   return `<svg class="chart" viewBox="0 0 ${Wd} ${h*4+20}" role="img" aria-label="Sleep stages through the night">${l.map(([g,a,e])=>`<rect data-tip="${SG[g][0]} · ${clock(s.b+a*6e4)}–${clock(s.b+e*6e4)} · ${hm(e-a)}" x="${x(a)}" y="${row[g]*h+2}" width="${Math.max(1.2,x(e)-x(a)-.6)}" height="${h-4}" rx="2" fill="${SG[g][1]}"/>`).join("")}${ax}</svg>`}
@@ -406,7 +414,8 @@ function readyCard(){
   const band=r.score>=75?["Ready to train","var(--acc)"]:r.score>=50?["A bit under-recovered","var(--amb)"]:["Low recovery","var(--red)"],now=st.days[today()]||{};
   const val={s:()=>hm(slept(now.s)),debt:()=>r.debt.min?hm(r.debt.min)+" short":"On target",hrv:()=>`${Math.round(r.hrv.v)} vs ${Math.round(r.hrv.m)} ms`,rhr:()=>`${Math.round(r.rhr.v)} vs ${Math.round(r.rhr.m)} bpm`,fat:()=>r.f.hit?`${r.f.hit} of ${r.f.seen} lifts`:"None showing",felt:()=>FELT[now.fe-1]};
   let act="";if(nw){const a=nw.s.adj,w=`${SFULL[nw.id]}, ${nw.d===today()?"today":DOWL[parseD(nw.d).getDay()]}`;
-    if(nw.dl)act=`<p class="mut" style="margin:10px 0 0;font-size:13px">Next up is ${esc(w)}. It’s a deload week, so it’s already light.</p>`;
+    if((DAYS.find(d=>d.id===nw.id)||{}).type==="flow")act=`<p class="mut" style="margin:10px 0 0;font-size:13px">Next up is ${esc(w)}. It’s a gentle session, so there’s nothing to ease.</p>`;
+    else if(nw.dl)act=`<p class="mut" style="margin:10px 0 0;font-size:13px">Next up is ${esc(w)}. It’s a deload week, so it’s already light.</p>`;
     else if(a||nw.s.light)act=`<div class="verdict"><b>${esc(w)}</b>: ${a?"about 5% lighter with 1 more rep in reserve":"1 set per exercise"}. ${B("undo","Undo","sm ghost")}</div>`;
     else if(adv.lvl==="low"||adv.lvl==="mid")act=`<div class="fsec">Change ${esc(w)}?</div><div class="cacts">${B("ease","Lighter loads, +1 RIR","sm")}${B("cut","1 set per exercise","sm")}${B("goplan","Move it in Program","sm ghost")}</div><p class="mut" style="font-size:12.5px;margin:6px 0 0">Nothing changes until you confirm.</p>`}
   return `<section class="card hgap"><h3>Training readiness</h3><div class="hready">${ring(r.score/100,38,8,`<b>${r.score}</b>`,band[1])}<div><b style="font-size:16px">${band[0]}</b><p class="mut" style="margin:2px 0 0;font-size:13px">Estimate from ${r.parts.length} reading${r.parts.length>1?"s":""}. Not a medical score.</p></div></div>
@@ -438,7 +447,7 @@ const partDay=l=>{const b=window.HR&&Energy.bmr(HR._.profile(l.d));return !!b&&l
 const val=(k,v)=>METRICS[k].d?v.toFixed(METRICS[k].d===2?1:METRICS[k].d):n0(v);
 function sessionTimes(){const o=[];for(let n=1;n<=WEEKS.length;n++)DAYS.forEach(d=>{const s=W(n).s[d.id];if(s&&s.start&&s.fin&&s.fin-s.start<216e5)o.push({s:s.start,e:s.fin,t:`${d.name}, week ${n}`})});
   // workouts from before a program reset still count towards the energy burned on their day
-  ((D("past").l)||[]).forEach(r=>{for(const k in r.w)DAYS.forEach(d=>{const s=r.w[k].s[d.id];if(s&&s.start&&s.fin&&s.fin-s.start<216e5)o.push({s:s.start,e:s.fin,t:`${d.name}, earlier program`})})});return o}
+  ((D("past").l)||[]).forEach(r=>{for(const k in r.w)Object.keys(r.w[k].s||{}).forEach(id=>{const s=r.w[k].s[id];if(s&&s.start&&s.fin&&s.fin-s.start<216e5)o.push({s:s.start,e:s.fin,t:`${(planDays(r.plan).find(d=>d.id===id)||{}).name||"Workout"}, earlier program`})})});return o}
 const linked=(w,ss)=>ss.find(x=>Math.min(x.e,w.e)-Math.max(x.s,w.s)>.4*Math.min(x.e-x.s||6e4,w.e-w.s));
 const freeWeights=()=>{const e=D("body").e;return Object.keys(st.days).filter(d=>st.days[d].kg!=null&&e[d]==null&&d<=today())};
 function connCard(){
@@ -612,7 +621,7 @@ document.addEventListener("click",e=>{
   else if(k==="met"){ui.hsel=ui.hsel===x.k?"":x.k;saveUI();keepScroll();const d=$("#hdet");if(d)d.scrollIntoView({block:"nearest"})}
   else if(k==="morewo"){ui.hwo=(ui.hwo||6)+20;keepScroll()}
   else if(k==="connect"||(native&&k==="guide"))connect();else if(k==="later"){hello(false);closeSheet()}
-  else if(k==="felt"){const t=today(),o=st.days[t]=st.days[t]||{},v=+x.v;if(o.fe===v)delete o.fe;else o.fe=v;save();keepScroll()}
+  else if(k==="felt"){const t=today(),o=st.days[t]=st.days[t]||{},v=+x.v;delete o.ci;if(o.fe===v)delete o.fe;else o.fe=v;save();keepScroll()}
   else if(k==="perms"&&droid)call("settings").catch(()=>toast("Open Health Connect from Android Settings"));
   else if(k==="perms")sheet(`<h3>Health permissions</h3><p>iOS keeps these switches, and doesn’t tell apps which ones are off.</p><ol class="cmet"><li>Open the iPhone <b>Settings</b> app.</li><li>Tap <b>Apps → Health → Data Access & Devices</b>.</li><li>Tap <b>Hypertrophy 12</b> and turn on what you want to see.</li><li>Come back here. It syncs again by itself.</li></ol><button class="btn acc cbig" data-act="close">Done</button>`)
   else if(k==="guide")setup();else if(k==="build")guide();else if(k==="ownshow"){if(++ownTaps>=5&&!cfg().own){cfg().own=true;save();help()}}else if(k==="btdone"||k==="amdone"){cfg()[k==="btdone"?"bt":"am"]=true;save();setup()}else if(k==="help")help();else if(k==="install"){if(!cfg().own){cfg().sc=SHARED;save()}}
@@ -664,7 +673,7 @@ const css=document.createElement("style");css.textContent=`.hgap{margin-bottom:1
 window.HL={tabs:()=>seg("view",ui.pview||"recov",VIEWS),view:()=>hx(({recov:()=>window.HR?HR.view():"",sleep:sleepView,steps:stepsView,health:healthView})[ui.pview||"recov"]?.()||""),
   backup:()=>cfg().bak&&Object.keys(st.days).length?{health:st}:{},restore:x=>{if(x&&x.v===1&&x.days){st={...blank(),...x,cfg:{...CFG0,...x.cfg}};trim();upg();if(native){if(st.via!=="native")st.on=false;st.full=false}save()}},
   // called by the iPhone app when Apple Health gets new readings while the app is open
-  changed:()=>nsync(),native,share:(name,text)=>call("share",{name,text},600000),restored:()=>{if(native&&hello()&&!connected())helloSheet()},_:{get st(){return st},cloud,save,cfg,connected,native,andWeb,droid,HN,hrvKind:CAP?CAP.hrv:"SDNN",readyCard,goalOf,stale,oldTag,statHTML,syncBtn,connBtn,syncing:()=>syncing,err:()=>nerr&&hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Health Data to try again."),latest,sessionTimes,keepScroll,ring,table,B,SG,hm,hs,clock,dn,wd,ago,n0,field,hx,sheet,ready,nextWorkout,importText,fatigue}};
+  changed:()=>nsync(),native,share:(name,text)=>call("share",{name,text},600000),restored:()=>{if(native&&hello()&&!connected())helloSheet()},_:{get st(){return st},cloud,save,cfg,connected,native,andWeb,droid,HN,hrvKind:CAP?CAP.hrv:"SDNN",readyCard,goalOf,stale,oldTag,statHTML,syncBtn,connBtn,syncing:()=>syncing,err:()=>nerr&&hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Health Data to try again."),latest,sessionTimes,keepScroll,ring,table,B,SG,hm,hs,clock,dn,wd,ago,n0,field,hx,sheet,ready,nextWorkout,importText,fatigue,advice,bedPlan,saveCheck,isTrain,t2m}};
 if(ui.tab==="prog")render();
 // opened again by the shortcut's last step
 if(native)nstart();else if(pend()){left=true;back()}else setTimeout(autoSync,1200);
