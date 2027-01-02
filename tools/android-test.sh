@@ -16,7 +16,7 @@ adb logcat -c
 adb shell am start -W -n $APP/.MainActivity; sleep 15; adb exec-out screencap -p > shots/1-first-open.png
 for p in STEPS DISTANCE ACTIVE_CALORIES_BURNED TOTAL_CALORIES_BURNED BASAL_METABOLIC_RATE HEART_RATE RESTING_HEART_RATE HEART_RATE_VARIABILITY SLEEP; do adb shell pm grant $APP android.permission.health.READ_$p; done
 adb shell pm grant $APP android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND || true
-node tools/android-drive.mjs
+timeout 300 node tools/android-drive.mjs || { adb exec-out screencap -p > shots/stuck.png; adb logcat -d | grep -E "AndroidRuntime|Capacitor|chromium|H12" | tail -60; exit 1; }
 adb logcat -d > shots/log.txt
 ! grep -E "FATAL EXCEPTION" shots/log.txt
 adb shell dumpsys jobscheduler | grep -A12 "$APP" > shots/jobs.txt || true

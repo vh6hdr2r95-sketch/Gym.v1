@@ -8,7 +8,8 @@ let page, seen; for (let i = 0; i < 20 && !page; i++) { seen = await (await fetc
 if (!page) { console.log(JSON.stringify(seen), sh("adb logcat -d | grep -E 'Capacitor|AndroidRuntime|chromium' | tail -40 || true")); throw new Error("The app's page didn't load"); }
 const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((y, n) => { ws.onopen = y; ws.onerror = n; });
 let id = 0; const wanted = {}; ws.onmessage = m => { const r = JSON.parse(m.data); if (wanted[r.id]) wanted[r.id](r); };
-const run = x => new Promise(y => { wanted[++id] = y; ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression: x, awaitPromise: true, returnByValue: true } })); }).then(r => { if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails)); return r.result.result.value; });
+const run = x => Promise.race([ask(x), wait(20000).then(() => { throw new Error("No answer from the app to: " + x.slice(0, 80)); })]);
+const ask = x => new Promise(y => { wanted[++id] = y; ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression: x, awaitPromise: true, returnByValue: true } })); }).then(r => { if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails)); return r.result.result.value; });
 const shot = n => fs.writeFileSync(`shots/${n}.png`, execSync("adb exec-out screencap -p", { maxBuffer: 1e8 }));
 const bad = [], ok = (n, c, x = "") => { console.log((c ? "PASS " : "FAIL ") + n, c ? "" : JSON.stringify(x)); if (!c) bad.push(n); };
 ok("runs as the Android app", await run("HL._.droid"));
@@ -24,3 +25,4 @@ ok("shows it is connected", /Connected/.test(await run("document.querySelector('
 // nothing tapped: a later look must happen by itself
 const t = await run("HL._.st.last"); await wait(70000); ok("looks again within a minute by itself", await run("HL._.st.last") > t);
 ws.close(); if (bad.length) { console.error("Problems: " + bad.join(", ")); process.exit(1); }
+process.exit(0);
