@@ -3,7 +3,7 @@
    own 12 weeks, exercise tiers, load suggestions and log. A plan is saved as docs.meta.plan; the answers as docs.meta.profile. */
 (function(){
 "use strict";
-const {ui,$,esc,num,today,parseD,saveUI,r1,DAYS,CAT,CLASSIC,DOWN,addDays,fmtD,fmtKg,tierTag,catOf,sortAlts,runs,logged,audio}=window.H12;
+const {ui,$,esc,num,today,parseD,saveUI,r1,DAYS,CAT,CLASSIC,DOWN,addDays,fmtD,fmtKg,tierTag,catOf,sortAlts,runs,logged,audio,daysOf}=window.H12;
 const meta=()=>D("meta");let qz=null;
 // Exercise options per movement pattern and equipment: [name, kind, kg step, muscle, secondary, cue, flags]
 // flags: k=knee stress, b=lower-back stress, s=shoulder stress, w=wrist stress; avoid tags: sq barbell squat, dl deadlift, ohp overhead press, pu pull-up, lu lunge
@@ -12,9 +12,10 @@ const LIB={
  squat:{gym:[X("Hack squat","plate",5,"quads","glutes","2 s down, pause at the bottom, same depth every rep.","k"),X("45° leg press","plate",5,"quads","glutes","As deep as you can without the hips tucking."),X("Smith machine squat","bb",2.5,"quads","glutes","Feet slightly forward, sit straight down.","k"),X("Barbell back squat","bb",2.5,"quads","glutes","Brace hard, break at hips and knees together.","k b sq")],
   home:[X("Goblet squat","db",2,"quads","glutes","Elbows inside the knees, chest up, sit between the heels.","k"),X("Heel-elevated goblet squat","db",2,"quads","glutes","Heels on a plate or book, upright torso.","k")],
   bw:[X("Bodyweight squat (slow)","bw",0,"quads","glutes","3 s down, 1 s pause. Add a backpack when it gets easy.","k"),X("Wall sit","bw",0,"quads","","Thighs parallel, back flat on the wall. Log seconds as reps.")]},
- hinge:{gym:[X("Barbell Romanian deadlift","bb",5,"hams","glutes","Hips back, soft knees, neutral spine.","b dl"),X("Hip thrust","bb",5,"glutes","hams","Chin tucked, ribs down, squeeze at the top."),X("45° back extension","bw",2.5,"hams","glutes","Round slightly over the pad, drive hips into it.","b")],
+ hinge:{gym:[X("Smith machine Romanian deadlift","plate",5,"hams","glutes","Soft knees, hinge the hips back, neutral spine. Stop when the hamstrings limit you.","b dl"),X("Barbell Romanian deadlift","bb",5,"hams","glutes","Hips back, soft knees, neutral spine.","b dl"),X("Hip thrust","bb",5,"glutes","hams","Chin tucked, ribs down, squeeze at the top."),X("45° back extension","bw",2.5,"hams","glutes","Round slightly over the pad, drive hips into it.","b")],
   home:[X("Dumbbell Romanian deadlift","db",2,"hams","glutes","Slide the dumbbells down the thighs, hips back.","b dl"),X("Dumbbell hip thrust","db",2,"glutes","hams","Shoulders on the couch, pause at the top.")],
   bw:[X("Single-leg glute bridge","bw",0,"glutes","hams","Drive through the heel, hips level."),X("Single-leg hip hinge","bw",0,"hams","glutes","Reach the free leg back, keep hips square.","b")]},
+ glute:{gym:[X("Hip thrust","bb",5,"glutes","hams","Chin tucked, ribs down, squeeze at the top."),X("45° back extension","bw",2.5,"glutes","hams","Round slightly over the pad, drive hips into it.","b")],home:[X("Dumbbell hip thrust","db",2,"glutes","hams","Shoulders on the couch, pause at the top.")],bw:[X("Single-leg glute bridge","bw",0,"glutes","hams","Drive through the heel, hips level.")]},
  lunge:{gym:[X("Bulgarian split squat","db",2,"quads","glutes","Log your weaker leg. Front shin roughly vertical.","k lu"),X("Smith reverse lunge","bb",2.5,"glutes","quads","Long step back, drop the back knee straight down.","k lu"),X("Leg press, single leg","plate",5,"quads","glutes","Foot mid-plate, control the bottom.")],
   home:[X("Dumbbell reverse lunge","db",2,"glutes","quads","Step back, torso tall.","k lu"),X("Dumbbell step-up","db",2,"quads","glutes","Drive through the top foot, no push-off from below.","k")],
   bw:[X("Reverse lunge","bw",0,"glutes","quads","Slow down, light tap of the back knee.","k lu"),X("Step-up","bw",0,"quads","glutes","Knee-height box, control the way down.","k")]},
@@ -24,9 +25,9 @@ const LIB={
  quadIso:{gym:[X("Leg extension","machine",2.5,"quads","","Lean back, 1 s squeeze at the top.")],home:[X("Banded Spanish squat","bw",0,"quads","","Band behind the knees, sit back against it.")],bw:[X("Wall sit","bw",0,"quads","","Log seconds as reps.")]},
  hamCurl:{gym:[X("Seated leg curl","machine",2.5,"hams","","Lean forward for more stretch, 3 s up."),X("Lying leg curl","machine",2.5,"hams","","Hips pressed down, slow lowering.")],
   home:[X("Slider leg curl","bw",0,"hams","glutes","Towel on a smooth floor, hips up, pull heels in.")],bw:[X("Slider leg curl","bw",0,"hams","glutes","Towel on a smooth floor, hips up."),X("Nordic curl negative","bw",0,"hams","","Lower as slowly as you can, catch with your hands.","k")]},
- calves:{gym:[X("Standing calf raise","machine",5,"calves","","2 s pause in the stretch, no bouncing."),X("Seated calf raise","machine",2.5,"calves","","Full stretch, then onto the big toe.")],home:[X("Single-leg dumbbell calf raise","db",2,"calves","","Off a step, pause at the bottom.")],bw:[X("Single-leg calf raise on a step","bw",0,"calves","","Pause at the bottom.")]},
+ calves:{gym:[X("Leg press calf raise","machine",5,"calves","","Balls of the feet on the plate. Pause in the stretch."),X("Standing calf raise","machine",5,"calves","","2 s pause in the stretch, no bouncing."),X("Seated calf raise","machine",2.5,"calves","","Full stretch, then onto the big toe.")],home:[X("Single-leg dumbbell calf raise","db",2,"calves","","Off a step, pause at the bottom.")],bw:[X("Single-leg calf raise on a step","bw",0,"calves","","Pause at the bottom.")]},
  adductor:{gym:[X("Hip adduction machine","machine",5,"adductors","","Lean forward slightly for more stretch.")],home:[X("Copenhagen plank (short lever)","bw",0,"adductors","abs","Knee on the bench, log seconds per side.")],bw:[X("Copenhagen plank (short lever)","bw",0,"adductors","abs","Knee on a chair, log seconds per side.")]},
- core:{gym:[X("Cable crunch","cable",2.5,"abs","","Ribs to hips, hips stay still."),X("Hanging leg raise","bw",0,"abs","","Curl the pelvis up, no swinging.")],home:[X("Dead bug","bw",0,"abs","","Lower back pressed down the whole time."),X("Reverse crunch","bw",0,"abs","","Roll the hips off the floor.")],bw:[X("Dead bug","bw",0,"abs","","Lower back pressed down."),X("Plank","bw",0,"abs","","Squeeze glutes, log seconds.")]},
+ core:{gym:[X("Cable crunch","cable",2.5,"abs","","Ribs to hips, hips stay still."),X("Machine crunch","machine",2.5,"abs","","Curl the ribs to the hips, slow on the way back."),X("Hanging leg raise","bw",0,"abs","","Curl the pelvis up, no swinging.")],home:[X("Dead bug","bw",0,"abs","","Lower back pressed down the whole time."),X("Reverse crunch","bw",0,"abs","","Roll the hips off the floor.")],bw:[X("Dead bug","bw",0,"abs","","Lower back pressed down."),X("Plank","bw",0,"abs","","Squeeze glutes, log seconds.")]},
  hPush:{gym:[X("Flat machine chest press","machine",2.5,"chest","triceps","Handles at mid-chest, deep stretch.","s"),X("Flat dumbbell press","db",2,"chest","triceps","Weight per dumbbell. Elbows about 45°.","s"),X("Barbell bench press","bb",2.5,"chest","triceps","Shoulder blades pinched, touch low chest.","s"),X("Dumbbell floor press","db",2,"chest","triceps","Elbows pause on the floor. Easier on the shoulders.")],
   home:[X("Flat dumbbell press","db",2,"chest","triceps","Weight per dumbbell.","s"),X("Dumbbell floor press","db",2,"chest","triceps","Pause the elbows on the floor.")],bw:[X("Push-up","bw",0,"chest","triceps","Body in one line, chest to the floor.","w"),X("Incline push-up","bw",0,"chest","triceps","Hands on a bench, easier on wrists and shoulders.","w")]},
  incPush:{gym:[X("Incline machine press","machine",2.5,"chest","front delts","Handles to the upper chest, 2–3 s down.","s"),X("Incline dumbbell press","db",2,"chest","front delts","30° bench, weight per dumbbell.","s"),X("Incline Smith machine press","bb",2.5,"chest","front delts","Bar to the upper chest.","s")],
@@ -41,27 +42,12 @@ const LIB={
   home:[X("Band lat pulldown","bw",0,"back","biceps","Band anchored high, elbows to the ribs."),X("Dumbbell pullover","db",2,"back","chest","Big stretch over the bench.","s")],bw:[X("Pull-up or negative","bw",0,"back","biceps","Use a bar if you have one. Slow lowering.","pu s"),X("Band lat pulldown","bw",0,"back","biceps","Band anchored high.")]},
  sideDelt:{gym:[X("Single-arm cable lateral raise","cable",1.25,"side delts","","Cable behind you, lead with the elbow."),X("Machine lateral raise","machine",2.5,"side delts","","Slow and strict."),X("Cable Y-raise","cable",1.25,"side delts","","Up and out in a Y.")],home:[X("Dumbbell lateral raise","db",1,"side delts","","Slight lean forward, lead with the elbow."),X("Lean-away dumbbell raise","db",1,"side delts","","Hold a doorframe, lean away.")],bw:[X("Band lateral raise","bw",0,"side delts","","Stand on the band, raise to shoulder height.")]},
  rearDelt:{gym:[X("Reverse pec deck","machine",2.5,"rear delts","","Arms out wide, not shoulder blades together."),X("Reverse cable crossover","cable",1.25,"rear delts","","Sweep arms out at shoulder height."),X("Rope face pull","cable",2.5,"rear delts","back","Pull to the forehead.")],home:[X("Dumbbell rear-delt fly","db",1,"rear delts","","Chest on an incline bench.")],bw:[X("Band pull-apart","bw",0,"rear delts","","Arms straight, pull to the chest.")]},
- biceps:{gym:[X("Bayesian cable curl","cable",1.25,"biceps","","Face away from the cable, arm behind you."),X("Machine preacher curl","machine",2.5,"biceps","","Control the bottom."),X("Incline dumbbell curl","db",2,"biceps","","Arms hang behind you, weight per dumbbell."),X("EZ-bar curl","bb",2.5,"biceps","","No swinging."),X("Dumbbell hammer curl","db",2,"biceps","","Thumbs up, across the body.")],
+ biceps:{gym:[X("Dumbbell preacher curl","db",1,"biceps","","Upper arm flat on the pad. Lower all the way, slowly."),X("Bayesian cable curl","cable",1.25,"biceps","","Face away from the cable, arm behind you."),X("Machine preacher curl","machine",2.5,"biceps","","Control the bottom."),X("Incline dumbbell curl","db",2,"biceps","","Arms hang behind you, weight per dumbbell."),X("EZ-bar curl","bb",2.5,"biceps","","No swinging."),X("Dumbbell hammer curl","db",2,"biceps","","Thumbs up, across the body.")],
   home:[X("Incline dumbbell curl","db",2,"biceps","","Weight per dumbbell."),X("Dumbbell hammer curl","db",2,"biceps","","Thumbs up."),X("Dumbbell curl","db",2,"biceps","","Twist the pinky up at the top.")],bw:[X("Band curl","bw",0,"biceps","","Stand on the band, elbows pinned.")]},
  triceps:{gym:[X("Overhead cable triceps extension","cable",2.5,"triceps","","Deep stretch behind the head."),X("Bar triceps pushdown","cable",2.5,"triceps","","Elbows pinned, full lockout."),X("Rope triceps pushdown","cable",2.5,"triceps","","Spread the rope at the bottom."),X("Barbell skull crusher","bb",2.5,"triceps","","Bar to the forehead, elbows in.","w")],
   home:[X("Overhead dumbbell extension","db",2,"triceps","","Both hands on one dumbbell."),X("Dumbbell skull crusher","db",1,"triceps","","Lower beside the head.")],bw:[X("Close-grip push-up","bw",0,"triceps","chest","Elbows tucked to the ribs.","w"),X("Band pressdown","bw",0,"triceps","","Band anchored high.")]}
 };
-// session templates: [pattern, role]
-const TPL={
- ua:["Upper A","Chest & back",[["incPush","main"],["hPull","main"],["hPush","comp"],["vPull","comp"],["chestIso","iso"],["sideDelt","iso"],["biceps","fin"],["triceps","fin"]]],
- la:["Lower A","Quads · calves · abs",[["squat","main"],["hamCurl","iso"],["quad","comp"],["quadIso","iso"],["calves","iso"],["core","iso"]]],
- ub:["Upper B","Back & shoulders",[["vPull","main"],["vPush","main"],["upBack","comp"],["incPush","comp"],["rearDelt","iso"],["sideDelt","iso"],["biceps","fin"],["triceps","fin"]]],
- lb:["Lower B","Hamstrings & glutes",[["hinge","main"],["lunge","comp"],["hamCurl","iso"],["adductor","iso"],["calves","iso"],["quadIso","iso"]]],
- ar:["Arms & delts","Biceps · triceps · delts",[["sideDelt","iso"],["biceps","iso"],["triceps","iso"],["biceps","iso"],["triceps","iso"],["rearDelt","iso"],["biceps","iso"]]],
- fa:["Full body A","Squat · press · row",[["squat","main"],["hPush","main"],["hPull","comp"],["hamCurl","iso"],["sideDelt","iso"],["core","iso"],["biceps","fin"]]],
- fb:["Full body B","Hinge · incline · pulldown",[["hinge","main"],["incPush","comp"],["vPull","comp"],["lunge","comp"],["rearDelt","iso"],["triceps","fin"],["calves","iso"]]],
- fc:["Full body C","Legs · shoulders · back",[["quad","main"],["vPush","comp"],["upBack","comp"],["hamCurl","iso"],["chestIso","iso"],["sideDelt","iso"],["core","iso"]]],
- pu:["Push","Chest · shoulders · triceps",[["hPush","main"],["incPush","comp"],["vPush","comp"],["chestIso","iso"],["sideDelt","iso"],["triceps","iso"],["triceps","fin"]]],
- pl:["Pull","Back · rear delts · biceps",[["vPull","main"],["hPull","comp"],["upBack","comp"],["rearDelt","iso"],["biceps","iso"],["biceps","fin"]]],
- lg:["Legs","Quads · hams · glutes",[["squat","main"],["hinge","comp"],["quad","comp"],["hamCurl","iso"],["calves","iso"],["core","iso"]]]
-};
-const SUBS={lunge:["hinge","quad","hamCurl"],squat:["quad","hinge"],quad:["hinge","quadIso"],quadIso:["hamCurl"],hinge:["hamCurl"],vPush:["incPush","sideDelt"],hPush:["incPush","chestIso"],incPush:["chestIso"],vPull:["hPull","upBack"],triceps:["chestIso"],hPull:["upBack"]};
-const LOWER=new Set(["la","lb","lg","fa","fb","fc"]);
+const SUBS={glute:["hinge","lunge"],lunge:["hinge","quad","hamCurl"],squat:["quad","hinge"],quad:["hinge","quadIso"],quadIso:["hamCurl"],hinge:["hamCurl"],vPush:["incPush","sideDelt"],hPush:["incPush","chestIso"],incPush:["chestIso"],vPull:["hPull","upBack"],triceps:["chestIso"],hPull:["upBack"]};
 // Pilates and stretching: [move, seconds, cue, sides]
 const MOVES={
  catcow:["Cat-cow",45,"Slowly round then arch the spine, breathing with each move."],child:["Child's pose",45,"Knees wide, reach long, breathe into your back."],
@@ -98,10 +84,12 @@ const QZ=[
  {id:"goal",q:"What's your main goal?",type:"one",o:[["muscle","Build muscle","Get bigger and more defined"],["fat","Lose fat","Lean out while keeping muscle"],["strength","Get stronger","Lift heavier on the big lifts"],["fit","Feel fitter","Healthier, more energy"],["mobility","Move better","Mobility, Pilates and posture first"]]},
  {id:"exp",q:"How long have you been training?",type:"one",o:[["new","Brand new"],["lt1","Less than a year"],["y13","1–3 years"],["y3","3+ years"]]},
  {id:"days",q:"How many days a week can you train?",sub:"Include any Pilates or stretch days.",type:"one",o:[["2","2 days"],["3","3 days"],["4","4 days"],["5","5 days"],["6","6 days"]]},
- {id:"wdays",q:"Which days?",sub:"Pick exactly as many as you chose.",type:"days"},
+ {id:"split",q:"What training split would you prefer?",sub:"Tap one to see how it works, then choose.",type:"split"},
+ {id:"prio",q:"Which muscles do you want to bring up?",sub:"Pick up to 3. They go earlier in your sessions and get a little more work.",type:"many",max:3,o:[["none","Keep everything balanced"],["chest","Chest"],["back","Back"],["shoulders","Shoulders"],["biceps","Biceps"],["triceps","Triceps"],["quads","Quads"],["hams","Hamstrings"],["glutes","Glutes"],["calves","Calves"],["abs","Abs"]]},
+ {id:"wdays",q:"Which days?",sub:"Pick exactly as many as you chose. Workouts only go on these days.",type:"days"},
  {id:"flow",q:"How much Pilates and stretching do you want?",type:"one",o:[["none","Just stretches after workouts","A short cool-down to follow at the end of each session"],["one","1 Pilates or mobility day a week","Swaps one training day for a mat session"],["two","2 Pilates or mobility days a week","Great for posture, core and tight hips"]]},
  {id:"len",q:"How long can each session be?",type:"one",o:[["30","30 minutes"],["45","45 minutes"],["60","60 minutes"],["75","75+ minutes"]]},
- {id:"time",q:"What time do you usually train?",type:"time",def:"07:00"},
+ {id:"time",q:"What time do you usually train?",type:"when",def:"07:00"},
  {id:"equip",q:"Where do you train?",type:"one",o:[["gym","A full gym","Machines, cables, barbells, dumbbells"],["home","At home with dumbbells","Plus a bench if you have one"],["bw","Bodyweight and bands","No weights needed"]]},
  {id:"avoid",q:"Anything you'd rather avoid?",type:"many",o:[["sq","Barbell squats"],["dl","Deadlifts"],["ohp","Overhead pressing"],["pu","Pull-ups"],["lu","Lunges"],["none","No, I'm happy with anything"]]},
  {id:"inj",q:"Any sore or injured areas?",sub:"The plan picks moves that go easier on them.",type:"many",o:[["knees","Knees"],["back","Lower back"],["shoulders","Shoulders"],["wrists","Wrists"],["none","None"]]},
@@ -127,52 +115,120 @@ const safe=(n,P=meta().profile)=>{const a=avoidSet(P);return !flagsOf(n).some(t=
 // every known exercise for a muscle that suits the person's equipment and limits, best tier first
 function best(m){const P=meta().profile||{},eq=P.equip||"gym";return sortAlts(Object.keys(MUS).filter(n=>MUS[n]===m&&safe(n,P)&&(eq==="gym"?CAT[n]||INFO[n]&&INFO[n].eq.has("gym"):INFO[n]&&INFO[n].eq.has(eq))))}
 
-/* ---- generator ---- */
-const cap=s=>s?s[0].toUpperCase()+s.slice(1):"",MN={hams:"Hamstrings"},tx=x=>[x.m,x.m2].filter(Boolean).map(k=>MN[k]||cap(k)).join(" · ");
-const CARDS={ua:["Upper","A"],la:["Lower","A"],ub:["Upper","B"],lb:["Lower","B"],ar:["Arms","& delts"],fa:["Full","body A"],fb:["Full","body B"],fc:["Full","body C"],pu:["Push"],pl:["Pull"],lg:["Legs"]};
+/* ---- generator ----
+   Exercise choice: published or estimated tier first, then stretch, stability, how easily it loads, equipment, sore joints and repeats.
+   Sets: few hard ones. A heavy top set and a lighter back-off set on compounds, two or three rising-rep sets on isolation. */
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):"",MN={hams:"Hamstrings"},mnm=k=>MN[k]||cap(k),tx=x=>[x.m,x.m2].filter(Boolean).map(mnm).join(" · ");
 const HOLD={"Wall sit":[30,45],"Plank":[30,45],"Copenhagen plank (short lever)":[15,30]};
+const STRETCH=new Set(["Incline machine press","Flat machine chest press","Flat dumbbell press","Incline dumbbell press","Seated cable fly","Dumbbell fly","Cable crossover","Medium-grip lat pulldown","Neutral-grip lat pulldown","Seated cable row","Chest-supported machine row","Wide-grip cable row","Single-arm cable lateral raise","Cable Y-raise","Reverse cable crossover","Overhead cable triceps extension","Barbell skull crusher","Dumbbell skull crusher","Overhead dumbbell extension","Bayesian cable curl","Machine preacher curl","Dumbbell preacher curl","Incline dumbbell curl","Hack squat","Pendulum squat","Smith machine squat","Bulgarian split squat","Seated leg curl","Smith machine Romanian deadlift","Barbell Romanian deadlift","Dumbbell Romanian deadlift","Leg press calf raise","Standing calf raise","Cable crunch","Hip adduction machine","Goblet squat","Heel-elevated goblet squat"]);
+// the muscles someone can choose to bring up, and the isolation or low-fatigue movements that do it
+const PRIO={chest:[["chest"],["chestIso","incPush"]],back:[["back"],["upBack","vPull"]],shoulders:[["side delts","rear delts"],["sideDelt","rearDelt"]],biceps:[["biceps"],["biceps"]],triceps:[["triceps"],["triceps"]],quads:[["quads"],["quadIso","quad"]],hams:[["hams"],["hamCurl","hinge"]],glutes:[["glutes"],["glute","lunge"]],calves:[["calves"],["calves"]],abs:[["abs"],["core"]]};
+const UP=["chest","back","shoulders","biceps","triceps"],LO=["quads","hams","glutes","calves","abs"];
+// movements for each kind of day, most important first. fits = priorities that belong on that day
+const DAYT={
+ ua:{n:"Upper A",c:["Upper","A"],fits:UP,s:[["incPush","main"],["vPull","main"],["hPull","comp"],["chestIso","iso"],["sideDelt","iso"],["triceps","iso"],["biceps","iso"]]},
+ ub:{n:"Upper B",c:["Upper","B"],fits:UP,s:[["hPull","main"],["hPush","main"],["vPull","comp"],["rearDelt","iso"],["biceps","iso"],["triceps","iso"],["sideDelt","iso"],["chestIso","iso"]]},
+ la:{n:"Lower A",c:["Lower","A"],fits:LO,s:[["squat","main"],["hamCurl","iso"],["quadIso","iso"],["calves","iso"],["core","iso"],["adductor","iso"]]},
+ lb:{n:"Lower B",c:["Lower","B"],fits:LO,s:[["hinge","main"],["quad","comp"],["hamCurl","iso"],["calves","iso"],["adductor","iso"],["core","iso"]]},
+ u:{n:"Upper",c:["Upper"],fits:UP,s:[["incPush","main"],["vPull","main"],["hPull","comp"],["sideDelt","iso"],["chestIso","iso"],["biceps","iso"],["triceps","iso"]]},
+ l:{n:"Lower",c:["Lower"],fits:LO,s:[["squat","main"],["hamCurl","iso"],["quadIso","iso"],["calves","iso"],["core","iso"],["adductor","iso"]]},
+ pu:{n:"Push",c:["Push"],fits:["chest","shoulders","triceps"],s:[["hPush","main"],["incPush","comp"],["sideDelt","iso"],["triceps","iso"],["chestIso","iso"],["triceps","iso"]]},
+ pl:{n:"Pull",c:["Pull"],fits:["back","shoulders","biceps"],s:[["vPull","main"],["hPull","main"],["rearDelt","iso"],["biceps","iso"],["upBack","comp"],["biceps","iso"]]},
+ lg:{n:"Legs",c:["Legs"],fits:LO,s:[["squat","main"],["hinge","comp"],["hamCurl","iso"],["quadIso","iso"],["calves","iso"],["core","iso"]]},
+ pu2:{n:"Push B",c:["Push","B"],fits:["chest","shoulders","triceps"],s:[["incPush","main"],["hPush","comp"],["sideDelt","iso"],["triceps","iso"],["chestIso","iso"],["sideDelt","iso"]]},
+ pl2:{n:"Pull B",c:["Pull","B"],fits:["back","shoulders","biceps"],s:[["hPull","main"],["vPull","main"],["biceps","iso"],["rearDelt","iso"],["upBack","comp"],["biceps","iso"]]},
+ lg2:{n:"Legs B",c:["Legs","B"],fits:LO,s:[["hinge","main"],["quad","comp"],["hamCurl","iso"],["calves","iso"],["quadIso","iso"],["adductor","iso"],["core","iso"]]},
+ fa:{n:"Full body A",c:["Full","body A"],fits:UP.concat(LO),s:[["squat","main"],["hPush","main"],["hPull","comp"],["hamCurl","iso"],["sideDelt","iso"],["biceps","iso"],["triceps","iso"],["core","iso"],["calves","iso"]]},
+ fb:{n:"Full body B",c:["Full","body B"],fits:UP.concat(LO),s:[["hinge","main"],["vPull","main"],["incPush","comp"],["quad","comp"],["rearDelt","iso"],["triceps","iso"],["biceps","iso"],["calves","iso"],["sideDelt","iso"]]},
+ fc:{n:"Full body C",c:["Full","body C"],fits:UP.concat(LO),s:[["quad","main"],["hPull","main"],["chestIso","iso"],["hamCurl","iso"],["sideDelt","iso"],["biceps","iso"],["triceps","iso"],["core","iso"],["calves","iso"]]}
+};
+/* ---- the splits, and what the quiz says about them ---- */
+const SPL={
+ ulppl:{n:"Upper / Lower / Push / Pull / Legs",sh:"UL/PPL",lifts:[5],fr:"5 days a week",wk:["Upper","Lower","","Push","Pull","Legs",""],pro:"Balanced development, each muscle trained about twice a week, and plenty of room to spread exercises out.",con:"Needs five training days, and fatigue has to be managed.",mus:"Everything about evenly. Chest, back and legs each get a broad day and a focused day.",best:"Overall hypertrophy, balanced aesthetics and intermediate lifters.",rec:"Moderate to high. Two rest days, with legs kept apart.",d:"45 to 70 min"},
+ fb:{n:"Full Body",sh:"Full Body",lifts:[1,2,3],fr:"2 to 3 days a week",wk:["Full","","Full","","Full","",""],pro:"Each muscle is trained often, scheduling is flexible, and it takes fewer gym visits.",con:"Sessions can run longer, with less room to specialise in one muscle.",mus:"Whole-body growth, led by the big compound lifts.",best:"Beginners, busy people and anyone with few training days.",rec:"Low to moderate. Works best with a rest day between sessions.",d:"45 to 75 min"},
+ ul4:{n:"Upper / Lower – 4 days",sh:"Upper / Lower",lifts:[4],fr:"4 days a week",wk:["Upper","Lower","","Upper","Lower","",""],pro:"Balanced development, good recovery and a manageable week.",con:"Upper-body sessions can get long.",mus:"Upper and lower body equally, each twice a week.",best:"Steady hypertrophy, strength and balanced recovery.",rec:"Moderate. Three rest days a week.",d:"45 to 70 min"},
+ ppl:{n:"Push / Pull / Legs",sh:"PPL",lifts:[3,6],rot:[4,5],fr:"3 or 6 days a week, or rotating over 4 to 5",wk:["Push","Pull","Legs","Push","Pull","Legs",""],pro:"Focused sessions that are easy to organise, with muscles that work together trained together.",con:"Six days is a big commitment. On three days, each muscle is trained only once a week.",mus:"Chest, shoulders and triceps, then back and biceps, then legs.",best:"Bodybuilding and focused muscle-group work.",rec:"High on 6 days. Low on 3 days.",d:"40 to 65 min"},
+ ular:{n:"Upper / Lower + Arms & Weak Points – 5 days",sh:"Upper / Lower + Arms",lifts:[5],fr:"5 days a week",wk:["Upper","Lower","","Upper","Lower","Arms+",""],pro:"Balanced overall growth, plus a day for the muscles you choose to bring up.",con:"Arms and shoulders overlap with upper days, so fatigue needs care.",mus:"Arms, side and rear delts, and the priority muscles you pick next.",best:"Aesthetic bodybuilding, arms, shoulders and better proportions.",rec:"Moderate to high. The fifth day is mostly lighter isolation work.",d:"45 to 70 min"}
+};
+const flowN=a=>Math.min(a.flow==="two"?2:a.flow==="one"?1:0,Math.max(0,(+a.days||4)-1)),liftN=a=>Math.max(1,Math.min(6,+a.days||4)-flowN(a));
+const canDo=(s,n)=>!!SPL[s]&&(SPL[s].lifts.includes(n)||(SPL[s].rot||[]).includes(n));
+const rowOf=w=>{const x=(w||[]).slice().sort((a,b)=>(a+6)%7-(b+6)%7);return x.length>1&&x.every((d,i)=>!i||((d-x[i-1])+7)%7===1)};
+// how hard someone can push their recovery, from what the app already knows
+function recovery(P){let r=0;if((P.sportDays||[]).length>=3)r--;if(P.goal==="fat")r--;if((+((P.body||{}).a||(meta().np||{}).a))>=50)r--;if(P.exp==="y3")r++;
+  try{const s=K().st.days,v=Object.keys(s).sort().slice(-7).map(d=>window.HealthData.slept(s[d].s)).filter(x=>x>0);if(v.length>=4){const m=v.reduce((a,b)=>a+b,0)/v.length;if(m<390)r--;else if(m>=450)r++}}catch(e){}return r}
+function recommend(a){const n=liftN(a),p=a.prio||[],rec=recovery(a),arms=p.some(x=>["shoulders","biceps","triceps"].includes(x)),isNew=a.exp==="new"||a.exp==="lt1",tight=a.wdays&&a.wdays.length===+a.days&&rowOf(a.wdays),s={};
+  for(const k in SPL)if(canDo(k,n))s[k]=1;
+  if(s.fb)s.fb+=2+(isNew?1:0)-(tight&&n===3?2.2:0)-(n===3&&+a.len===30?.6:0);
+  if(s.ul4)s.ul4+=2+(a.goal==="strength"?.3:0);
+  if(s.ppl)s.ppl+=n===6?2:n===3?(a.exp==="y3"?.6:.3):.4;
+  if(s.ulppl)s.ulppl+=1.5+(p.some(x=>!["shoulders","biceps","triceps"].includes(x))?.4:0)+(+a.len===45?.2:0);
+  if(s.ular)s.ular+=1.4+(arms?1:0)+(a.goal==="muscle"&&!isNew?.2:0)+(rec<0?.3:0)+((a.inj||[]).some(x=>x==="knees"||x==="back")?.3:0);
+  const id=Object.keys(s).sort((x,y)=>s[y]-s[x])[0]||"fb",why={fb:n<3?`it trains everything in ${n===1?"one session":"two sessions"}`:"every muscle gets trained three times on three days",ul4:"four days gives two upper and two lower sessions with good recovery",ppl:n===6?"six days lets you train everything twice":n===3?"your days are back to back, so each one works different muscles":"it rotates across your days",ulppl:"five days trains everything about twice, with balanced recovery",ular:arms?`the fifth day goes to ${p.filter(x=>["shoulders","biceps","triceps"].includes(x)).join(" and ")}`:"the fifth day is lighter and easier to recover from"}[id];
+  return {id,why,s}}
+const splitOf=P=>P.split&&P.split!=="auto"&&canDo(P.split,liftN(P))?P.split:recommend(P).id;
 function genPlan(P){
-  const days=Math.max(2,Math.min(6,+P.days||4)),eq=P.equip||"gym";
-  const want=P.flow==="two"?2:P.flow==="one"?1:0;
-  const flows=Math.min(Math.max(want,P.goal==="mobility"?2:0),days-1),lift=days-flows;
-  const split={1:["fa"],2:["fa","fb"],3:["fa","fb","fc"],4:["ua","la","ub","lb"],5:P.goal==="muscle"||P.goal==="fat"?["ua","la","ub","lb","ar"]:["ua","la","ub","lb","fc"],6:["pu","pl","lg","pu","pl","lg"]}[lift]||["fa","fb"];
-  const avoid=avoidSet(P),ok=x=>!x.f.split(/\s+/).some(t=>t&&avoid.has(t));
-  const used={},maxSlots={30:4,45:5,60:7,75:9}[+P.len||60]||7,pid="p"+Date.now().toString(36).slice(-5)+Math.random().toString(36).slice(2,5);
-  const isNew=P.exp==="new"||P.exp==="lt1",str=P.goal==="strength",mob=P.goal==="mobility";
-  const scheme=(role,kind)=>{const bw=kind==="bw";
-    if(role==="main"){if(isNew||mob)return {sets:[["Set 1",8,12],["Set 2",8,12],...(isNew&&!mob?[["Set 3",8,12]]:[])],rest:150};
-      return str?{sets:[["Top",4,6],["Back-off",6,8]],rest:180}:{sets:[["Top",6,8],["Back-off",10,12]],rest:180}}
-    if(role==="comp")return {sets:[["Set 1",bw?10:str?6:8,bw?20:str?10:12],["Set 2",bw?10:str?6:8,bw?20:str?10:12]],rest:150};
-    if(role==="fin")return {sets:[["Set 1",10,12],["Set 2",10,12]],rest:60,iso:1};
-    return {sets:[["Set 1",bw?12:10,bw?20:15],["Set 2",bw?12:10,bw?20:15]],rest:90,iso:1}};
-  // best tier first; exercises with no published or estimated tier keep the library's own order beside the A tier
-  const tr=n=>({S:0,A:1,B:2}[catOf(n).t]??1),ranked=l=>l.map((x,i)=>[x,i]).sort((a,b)=>tr(a[0].n)-tr(b[0].n)||a[1]-b[1]).map(a=>a[0]);
-  const mkDay=(key,i,dup)=>{
-    const [name,focus,slots]=TPL[key],id=pid+"d"+i,here=new Set();
-    const ex=slots.slice(0,maxSlots).map(([pat0,role],j)=>{let pat=pat0,all=LIB[pat][eq]||LIB[pat].gym,cand=all.filter(ok);
-      // nothing safe for this movement: borrow a related one that is
-      if(!cand.length)for(const alt of (SUBS[pat]||[])){const al=(LIB[alt][eq]||LIB[alt].gym).filter(ok);if(al.length){all=LIB[alt][eq]||LIB[alt].gym;cand=al;pat=alt;break}}
-      // still nothing: leave the movement out rather than suggest something the person asked to avoid
-      if(!cand.length)return null;
-      const pool=ranked(cand);used[pat]=used[pat]||0;let pick=pool[used[pat]%pool.length];if(here.has(pick.n))pick=pool.find(x=>!here.has(x.n))||pick;used[pat]++;if(here.has(pick.n))return null;here.add(pick.n);
-      const sc=scheme(role,pick.kind),c=CAT[pick.n],h=HOLD[pick.n],own=CLASSIC.flatMap(d=>d.ex).find(e=>e.name===pick.n);
-      const alts=[...new Set([...cand.filter(x=>x.n!==pick.n).map(x=>x.n),...(eq==="gym"&&own?own.alts.filter(n=>safe(n,P)):[])])].slice(0,6);
-      return {id:id+"e"+j,name:pick.n,tx:tx(pick),m:pick.m,...(pick.m2?{m2:pick.m2}:{}),rest:sc.rest,sets:h?sc.sets.map(x=>[x[0],...h]):sc.sets,kind:pick.kind,inc:c?c.inc:pick.inc||1,cue:(h?pick.cue+" Count seconds as reps.":pick.cue),...(sc.iso||role==="iso"?{iso:1}:{}),...(pick.kind==="bw"&&!pick.inc?{bw:1}:{}),alts};
-    }).filter(Boolean);
-    return {id,name:name+(dup?" 2":""),card:dup?[CARDS[key][0],"2"]:CARDS[key],focus,ex,tpl:key,low:LOWER.has(key)}};
-  const seen={},sessions=split.map((k,i)=>{seen[k]=(seen[k]||0)+1;return mkDay(k,i,seen[k]>1&&lift===6)});
-  for(let f=0;f<flows;f++){const r=f===0?(+P.len>=45?"pilFull":"pilCore"):"hips";sessions.push({id:pid+"f"+f,name:f===0?"Pilates":"Mobility",card:f===0?["Pilates"]:["Stretch"],focus:ROUTINES[r][1],ex:[],type:"flow",routine:r})}
-  // put sessions on the chosen weekdays: avoid hard legs back to back or the day before sport
-  const wd=(P.wdays&&P.wdays.length===days?P.wdays:defaultDays(days)).slice().sort((a,b)=>((a+6)%7)-((b+6)%7)),sport=new Set(P.sportDays||[]);let bst=null;
-  permute(sessions.map((_,i)=>i)).forEach(pm=>{let sc=0;pm.forEach((si,pos)=>{const s=sessions[si],d=wd[pos],next=wd[(pos+1)%wd.length],gap=((next-d)+7)%7||7,nx=sessions[pm[(pos+1)%pm.length]];
-      if(s.low&&nx&&nx.low&&gap===1)sc+=6;
-      if(!s.low&&s.type!=="flow"&&nx&&!nx.low&&nx.type!=="flow"&&gap===1&&lift<6)sc+=1.5;
-      if(s.low&&sport.has((d+1)%7))sc+=5;if(s.low&&sport.has(d))sc+=3;
-      if(s.type==="flow"&&sport.has((d+1)%7))sc-=1;
-      sc+=Math.abs(si-pos)*.15});
-    if(!bst||sc<bst.sc)bst={sc,pm}});
-  const sched=["","","","","","",""],list=bst.pm.map((si,pos)=>{sched[wd[pos]]=sessions[si].id;return sessions[si]});
-  return {v:3,pid,made:Date.now(),days:list,sched,goal:P.goal}}
+  const lift=liftN(P),flows=flowN(P),eq=P.equip||"gym",sp=splitOf(P),rot=sp==="ppl"&&(lift===4||lift===5),prio=(P.prio||[]).filter(x=>PRIO[x]),len=+P.len||60,rec=recovery(P);
+  const keys={ulppl:["u","l","pu","pl","lg2"],ul4:["ua","la","ub","lb"],ular:["ua","la","ub","lb","ar"],ppl:lift===3?["pu","pl","lg"]:["pu","pl","lg","pu2","pl2","lg2"],fb:["fa","fb","fc"].slice(0,lift)}[sp];
+  const avoid=avoidSet(P),ok=x=>!flagsOf(x.n).some(t=>avoid.has(t)),pid="p"+Date.now().toString(36).slice(-5)+Math.random().toString(36).slice(2,5);
+  const isNew=P.exp==="new",newish=isNew||P.exp==="lt1",str=P.goal==="strength",mob=P.goal==="mobility",floor=isNew||mob?2:newish||(P.health||[]).some(x=>x!=="none")?(P.health||[]).some(x=>x!=="none")?2:1:0;
+  const used={},vol={},topM=new Set(prio.flatMap(x=>PRIO[x][0]));
+  /* choosing an exercise */
+  const score=(x,role,i)=>{const c=CAT[x.n];let s=c?{S:3,A:2.2,B:1.2}[c.t]+(c.v>0?.2:0):1.7;if(STRETCH.has(x.n))s+=.35;
+    const st=["machine","cable","plate"].includes(x.kind);if(role==="main"&&str)s+=x.kind==="bb"?1.3:0;else if(st)s+=.3;
+    if(newish)s+=x.kind==="bb"?-1:st?.4:0;if(rec<0&&x.kind==="bb"&&role!=="iso")s-=.5;if(role!=="iso"&&x.kind==="bw"&&eq==="gym")s-=.8;
+    return s-(used[x.n]||0)*1.5-i*.02};
+  const cands=pat=>(LIB[pat][eq]||LIB[pat].gym).filter(ok);
+  /* sets and reps for its job */
+  const setsFor_=(x,role,pat,extra)=>{const h=HOLD[x.n];if(h)return [["Set 1",...h],["Set 2",...h],...(extra?[["Set 3",...h]]:[])];
+    const R=(l,...r)=>{const o=r.slice(0,l.length).map((v,i)=>[l[i],...v]);return o},two=["Working","Last"];let o;
+    if(x.kind==="bw"&&!x.inc)o=role==="iso"?R(two,[10,20],[10,20]):R(["Set 1","Set 2"],[6,15],[6,15]);
+    else if(role!=="iso"){const heavy=x.kind==="bb"||x.kind==="plate"&&role==="main";
+      if(newish||mob)o=R(["Set 1","Set 2"],[8,12],[8,12]);else if(str&&role==="main")o=R(["Top","Back-off"],[4,6],[6,8]);else o=heavy?R(["Top","Back-off"],[6,8],[8,12]):R(["Top","Back-off"],[6,10],[10,12])}
+    else if(pat==="sideDelt"||pat==="rearDelt")o=R(two,[10,15],[12,20]);
+    else if(pat==="core")o=R(two,[10,15],[12,15]);
+    else if(pat==="calves"&&/Seated/.test(x.n))o=R(two,[12,15],[15,20]);
+    else o=R(two,[10,12],[12,15]);
+    if(extra){if(o[1][0]==="Last")o.splice(1,0,["Working",...o[1].slice(1)]);else o.push([o[1][0]==="Set 2"?"Set 3":"Back-off",...o[1].slice(1)])}return o};
+  const restOf=(role,x,pat)=>{const q=len<=45?-30:0;return role==="main"?(newish?150:180)+q:role==="comp"?150+q:["sideDelt","rearDelt","core","biceps","triceps"].includes(pat)?len<=30?60:90:len<=30?75:x.kind==="bw"?90:105};
+  // rep time, rest and walking to the next station
+  const mins=ex=>Math.round(6+ex.reduce((t,e)=>t+e.sets.length*(40+e.rest)/60+1.2-e.rest/120,0));
+  const mk=(pat0,role,here,extra)=>{let pat=pat0,l=cands(pat);if(!l.length)for(const y of (SUBS[pat]||[]))if(cands(y).length){pat=y;l=cands(y);break}
+    l=l.filter(x=>!here.has(x.n));if(!l.length)return null; // nothing safe, or already in today: leave it out
+    const x=l.map((x,i)=>[x,score(x,role,i)]).sort((a,b)=>b[1]-a[1])[0][0];here.add(x.n);used[x.n]=(used[x.n]||0)+1;
+    const c=CAT[x.n],own=CLASSIC.flatMap(d=>d.ex).find(e=>e.name===x.n),h=HOLD[x.n];
+    return {pat,role,name:x.n,tx:tx(x),m:x.m,...(x.m2?{m2:x.m2}:{}),rest:restOf(role,x,pat),sets:setsFor_(x,role,pat,extra),kind:x.kind,inc:c?c.inc:x.inc||1,cue:x.cue+(h?" Count seconds as reps.":""),...(role==="iso"?{iso:1}:{}),...(role==="iso"&&!["machine","cable"].includes(x.kind)?{nf:1}:{}),...(x.kind==="bw"&&!x.inc?{bw:1}:{}),
+      alts:sortAlts([...new Set([...cands(pat).filter(y=>y.n!==x.n).map(y=>y.n),...(eq==="gym"&&own?own.alts.filter(n=>safe(n,P)):[])])]).slice(0,7)}};
+  const load=ex=>{const v={};ex.forEach(e=>{v[e.m]=(v[e.m]||0)+e.sets.length;if(e.m2)v[e.m2]=(v[e.m2]||0)+e.sets.length/2});return v};
+  const capOf=m=>(topM.has(m)?14:10)+(rec>0?2:rec<0?-2:0)-(newish?2:0);
+  const make=(key,i)=>{let T=DAYT[key],slots;
+    if(key==="ar"){ // the fifth day: the chosen muscles first, then arms and delts to fill the time
+      const first=(prio.length===1?PRIO[prio[0]][1]:prio.flatMap(p=>p==="shoulders"?PRIO[p][1]:[PRIO[p][1][0]])).map(x=>[x,["vPull","incPush","upBack","lunge","quad","hinge","glute"].includes(x)?"comp":"iso",1]);
+      slots=[...first,["biceps","iso"],["triceps","iso"],["sideDelt","iso"],["biceps","iso"],["triceps","iso"],["rearDelt","iso"]];T={n:"Arms & weak points",c:["Arms","& WP"],fits:UP.concat(LO)}}
+    else{slots=T.s.map(x=>x.slice());
+      prio.filter(p=>T.fits.includes(p)).reverse().forEach(p=>{const ps=p==="shoulders"?(key[0]==="p"&&key[1]==="l"?["rearDelt"]:key[0]==="p"?["sideDelt"]:["sideDelt","rearDelt"]):PRIO[p][1],iso=ps[0],at=slots.findIndex(x=>x[0]===iso);
+        if(at>=0){const x=slots.splice(at,1)[0];slots.splice(key[0]==="f"?2:Math.min(2,slots.length),0,[x[0],x[1],1])}else slots.splice(2,0,[iso,iso==="glute"?"comp":"iso",1])});
+      if(str&&key!=="lb"&&["ub","pu","u"].includes(key)&&!avoid.has("ohp"))slots.splice(2,0,["vPush","comp"])}
+    const here=new Set(),ex=[];let given=0;
+    slots.forEach(([pat,role,pr])=>{if(ex.length>=(key==="ar"?7:8))return;const extra=pr&&given<(len>=60?2:1)&&rec>=0&&!isNew&&len>=45;const e=mk(pat,role,here,extra);if(!e)return;const lim=capOf(e.m);
+      if(ex.length>=3&&!pr&&(vol[e.m]||0)+e.sets.length>lim){here.delete(e.name);used[e.name]--;return}if(extra)given++;if(pr)e.pr=1;vol[e.m]=(vol[e.m]||0)+e.sets.length;ex.push(e)});
+    // too long for the time available: the least important work goes first, never the two main lifts or a chosen muscle
+    while(mins(ex)>len*1.08&&ex.length>3){let j=-1;for(let k=ex.length-1;k>1;k--)if(!ex[k].pr){j=k;break}if(j<0)j=ex.length-1;const x=ex.splice(j,1)[0];vol[x.m]-=x.sets.length;used[x.name]--}
+    const v=load(ex),low=(v.quads||0)+(v.hams||0)+(v.glutes||0)>=4&&!["u","p","a"].includes(key[0]);
+    ex.forEach((e,j)=>{e.id=pid+"d"+i+"e"+j;delete e.pat;delete e.role;delete e.pr});
+    return {id:pid+"d"+i,name:sp==="ulppl"?T.c[0]:sp==="ppl"&&lift>3&&i<3?T.n+" A":T.n,card:sp==="ulppl"?[T.c[0]]:sp==="ppl"&&lift>3&&i<3?[T.c[0],"A"]:T.c,focus:[...new Set(ex.map(e=>e.m))].slice(0,3).map(mnm).join(" · "),ex,tpl:key,low,min:mins(ex)}};
+  const sessions=keys.map(make);
+  for(let f=0;f<flows;f++){const r=f===0?(len>=45?"pilFull":"pilCore"):"hips";sessions.push({id:pid+"f"+f,name:f===0?"Pilates":"Mobility",card:f===0?["Pilates"]:["Stretch"],focus:ROUTINES[r][1],ex:[],type:"flow",routine:r,min:routineMins(r)})}
+  /* weekdays: only the days picked, keeping the same muscles and hard leg days apart, and legs off the day before sport */
+  const days=lift+flows,wd=(P.wdays&&P.wdays.length===days?P.wdays:defaultDays(days)).slice().sort((a,b)=>((a+6)%7)-((b+6)%7)),sport=new Set(P.sportDays||[]),sched=["","","","","","",""];
+  const clash=(a,b)=>{const x=load(a.ex),y=load(b.ex);let s=0;for(const m in x)if(y[m])s+=Math.min(x[m],y[m])*(["quads","hams","glutes","back","chest"].includes(m)?1.3:.8);return s+(a.low&&b.low?4:0)};
+  let R=null;
+  if(rot){R={n:lift,len:keys.length};const sl=wd.slice();sessions.filter(s=>s.type==="flow").forEach(s=>{const i=sl.findIndex((d,k)=>k>0&&((d-sl[k-1])+7)%7===1);sched[sl.splice(i<0?sl.length-1:i,1)[0]]=s.id});sl.forEach((d,i)=>{sched[d]="r"+i})}
+  else{const C=sessions.map(a=>sessions.map(b=>a===b?0:clash(a,b))),isP=s=>s.ex.slice(0,4).some(e=>topM.has(e.m));let best=null;
+    permute(sessions.map((_,i)=>i)).forEach(pm=>{let sc=0;pm.forEach((si,k)=>{const s=sessions[si],d=wd[k],nx=pm[(k+1)%pm.length],gap=((wd[(k+1)%wd.length]-d)+7)%7||7,pg=((d-wd[(k-1+wd.length)%wd.length])+7)%7||7;
+        if(pm.length>1)sc+=C[si][nx]*(gap===1?1:gap===2?.3:0);if(s.low&&sport.has((d+1)%7))sc+=6;if(s.low&&sport.has(d))sc+=3;if(s.type==="flow"&&gap===1&&pg===1)sc-=1;if(pg>1&&isP(s)&&s.type!=="flow")sc-=.4;sc+=Math.abs(si-k)*.12});
+      if(!best||sc<best.sc)best={sc,pm}});
+    const ord=best.pm.map(i=>sessions[i]);ord.forEach((s,k)=>{sched[wd[k]]=s.id});sessions.splice(0,sessions.length,...ord)}
+  return {v:4,pid,made:Date.now(),days:sessions,sched,goal:P.goal,split:sp,prio,floor,...(R?{rot:R}:{})}}
 
 /* ---- quiz ---- */
 const GOALT={muscle:"building muscle",fat:"losing fat",strength:"getting stronger",fit:"feeling fitter",mobility:"moving better"};
@@ -181,10 +237,10 @@ function ovl(id,label){let e=$("#"+id);if(!e){e=document.createElement("div");e.
 const openO=(id,l)=>{ovl(id,l).classList.add("on");document.body.style.overflow="hidden"},shutO=id=>{const e=$("#"+id);if(e)e.classList.remove("on");document.body.style.overflow=""};
 function openQuiz(){const m=meta(),c=K()?K().cfg():{};closeSheet();
   qz={i:0,a:JSON.parse(JSON.stringify(m.profile||{}))};const a=qz.a,np=m.np||{};
-  a.wake=c.wakeR||a.wake||"06:30";a.time=a.time||"07:00";a.body={w:lastKg()||"",h:np.h||"",a:np.a||"",sex:np.sex||""};qz.was={wake:c.wakeR||"",steps:a.steps};
+  a.wake=c.wakeR||a.wake||"06:30";a.time=a.time||"07:00";if(!a.when&&m.profile&&m.profile.time)a.when="set";if(a.goal==="mobility"&&!a.flow)a.flow="two";a.body={w:lastKg()||"",h:np.h||"",a:np.a||"",sex:np.sex||""};qz.was={wake:c.wakeR||"",steps:a.steps,when:a.when,time:a.time};openS="";
   openO("quiz","Personal plan quiz");renderQuiz()}
 function closeQuiz(){shutO("quiz");qz=null}
-const qList=()=>QZ.filter(q=>!q.when||q.when(qz.a)),box=()=>$("#quiz .ovlbox");
+let openS="";const qList=()=>QZ.filter(q=>!q.when||q.when(qz.a)),box=()=>$("#quiz .ovlbox");
 const qtop=(i,n)=>`<div class="qtop"><button class="btn sm ghost" data-q="back">${i?"‹ Back":"Close"}</button><div class="qbar"><span style="width:${i/n*100}%"></span></div><span class="mut" style="font-size:12px">${i<n?i+1+"/"+n:""}</span>${i?'<button class="btn sm ghost" data-q="quit" aria-label="Close the quiz">✕</button>':""}</div>`;
 function renderQuiz(){
   const L=qList();if(qz.i>=L.length)return renderPreview();
@@ -193,11 +249,29 @@ function renderQuiz(){
   else if(q.type==="many"){const s=new Set(v||[]);h+=q.o.map(([k,l])=>`<button class="qopt" data-q="many" data-v="${k}" aria-pressed="${s.has(k)}"><b>${esc(l)}</b></button>`).join("")}
   else if(q.type==="days"){const need=q.free?0:+qz.a.days,s=new Set(v&&(!need||v.length===need)?v:need?defaultDays(need):[]);qz.a[q.id]=[...s];
     h+=`<div class="qdays">${[1,2,3,4,5,6,0].map(d=>`<button data-q="day" data-v="${d}" aria-pressed="${s.has(d)}">${DOWN[d]}</button>`).join("")}</div>${need?`<p class="mut" id="qneed" style="text-align:center">${s.size} of ${need} picked</p>`:""}`}
+  else if(q.type==="split")h+=splitHTML();
+  else if(q.type==="when")h+=whenHTML(v||q.def);
   else if(q.type==="time")h+=`<input id="qtime" type="time" class="qin" value="${esc(v||q.def)}" aria-label="${esc(q.q)}">`;
   else if(q.type==="text")h+=`<input id="qtext" type="text" class="qin" maxlength="24" autocomplete="given-name" placeholder="${esc(q.ph)}" value="${esc(v||"")}" aria-label="${esc(q.q)}">`;
   else if(q.type==="body"){const b=v||{};h+=`<div class="fgrid"><label class="field"><span>Weight (kg)</span><input id="qbw" inputmode="decimal" value="${esc(b.w||"")}"></label><label class="field"><span>Height (cm)</span><input id="qbh" inputmode="numeric" value="${esc(b.h||"")}"></label><label class="field"><span>Age</span><input id="qba" inputmode="numeric" value="${esc(b.a||"")}"></label><label class="field"><span>Sex</span><select id="qbs"><option value="">Prefer not to say</option><option value="m" ${b.sex==="m"?"selected":""}>Male</option><option value="f" ${b.sex==="f"?"selected":""}>Female</option></select></label></div>`}
-  h+=`</div><button class="btn acc qnext" data-q="next">${q.opt?"Next (or skip)":"Next"}</button>`;box().innerHTML=h;$("#quiz").scrollTop=0}
+  h+=`</div><button class="btn acc qnext" data-q="next">${q.opt?"Next (or skip)":q.type==="split"&&qz.a.split?"Choose this split":"Next"}</button>`;box().innerHTML=h;$("#quiz").scrollTop=0}
+/* ---- the split question ---- */
+const auto={n:"Recommend the best split for me"},REC='<em class="srec">Recommended for you</em>';
+const wkRow=w=>`<div class="swk">${w.map((x,i)=>`<span class="${x?"on":""}"><i>${"MTWTFSS"[i]}</i>${x||"Rest"}</span>`).join("")}</div>`;
+// what an example week looks like on the number of days this person has
+function example(k,n){if(k==="fb")return n===1?["Full","","","","","",""]:n===2?["Full","","","Full","","",""]:SPL.fb.wk;if(k==="ppl")return n===3?["Push","","Pull","","Legs","",""]:n===4?["Push","Pull","","Legs","Push","",""]:n===5?["Push","Pull","Legs","","Push","Pull",""]:SPL.ppl.wk;return SPL[k].wk}
+function splitHTML(){const a=qz.a,n=liftN(a),r=recommend(a),row=(l,v)=>`<dt>${l}</dt><dd>${esc(v)}</dd>`,c=clash2();
+  const f=flowN(a),pre=f?`<p class="snote" style="margin:0 0 8px">Your saved answers include ${f} Pilates or mobility day${f>1?"s":""}, which leaves ${n} lifting day${n>1?"s":""}. You can change that in a moment.</p>`:"";
+  return pre+Object.keys(SPL).map(k=>{const x=SPL[k],on=a.split===k,op=openS===k;return `<div class="scard ${on?"on":""}"><button class="qopt" data-q="split" data-v="${k}" aria-pressed="${on}" aria-expanded="${op}"><b>${esc(x.n)}</b><span>${x.fr}${r.id===k?REC:""}</span></button>${op?`<div class="sinfo">${wkRow(example(k,n))}<dl>${row("Advantages",x.pro)}${row("Disadvantages",x.con)}${row("Muscle development",x.mus)}${row("Best for",x.best)}${row("Recovery",x.rec)}${row("Session length",x.d)}</dl>${on&&k==="ppl"&&[4,5].includes(n)?`<p class="snote">On ${n} days this rotates: Push, Pull, Legs in order, and each week starts where the last one stopped. Every muscle comes round about every ${n===5?"4 to 5":"5 to 6"} days.</p>`:""}</div>`:""}${on&&c?c:""}</div>`}).join("")
+   +`<div class="scard ${a.split==="auto"?"on":""}"><button class="qopt" data-q="split" data-v="auto" aria-pressed="${a.split==="auto"}"><b>${auto.n}</b><span>${a.split==="auto"?`From your answers so far: ${esc(SPL[r.id].n)}, because ${esc(r.why)}. It’s checked again once you’ve answered everything.`:"Chosen from your days, goal, experience, equipment and recovery."}</span></button></div>`}
+// a split that can't work with the days chosen: say why, and let the person decide what gives
+function clash2(){const a=qz.a,k=a.split;if(!k||k==="auto"||canDo(k,liftN(a)))return "";const f=flowN(a),n=liftN(a),x=SPL[k],need=x.lifts.reduce((b,v)=>Math.abs(v-n)<Math.abs(b-n)?v:b),tot=need+f,alt=recommend(a).id;
+  return `<div class="sclash" role="alert"><b>This one doesn’t fit your week yet.</b><p>${esc(x.sh)} needs ${x.lifts.length>1?x.lifts.filter(v=>v>1).join(" or "):x.lifts[0]} lifting days. You chose ${a.days} day${+a.days===1?"":"s"}${f?`, and ${f} of them ${f>1?"are":"is"} Pilates or mobility, which leaves ${n}`:""}.</p>${tot>=2&&tot<=6?`<button class="btn sm acc" data-q="fixdays" data-v="${tot}">Train ${tot} days a week instead</button>`:""}<button class="btn sm" data-q="fixsplit" data-v="${alt}">Use ${esc(SPL[alt].n)}</button>${f&&canDo(k,+a.days)?`<button class="btn sm" data-q="fixflow">Keep the split, skip the Pilates days</button>`:""}</div>`}
+function renderClash(){box().innerHTML=qtop(qz.i,qList().length)+`<h2 class="qq">One thing to sort out</h2><p class="mut qs">Nothing changes until you choose.</p><div class="scard on" style="padding:14px"><b>${esc(SPL[qz.a.split].n)}</b>${clash2()}</div>`;$("#quiz").scrollTop=0}
+function whenHTML(v){const w=qz.a.when;return `<button class="qopt" data-q="when" data-v="set" aria-pressed="${w==="set"}"><b>Specific time</b><span>I train at about the same time</span></button>${w==="set"?`<div class="field" style="margin:4px 0 10px"><input id="qtime" type="time" class="qin" value="${esc(v)}" aria-label="Usual training time"></div>`:""}<button class="qopt" data-q="when" data-v="flex" aria-pressed="${w==="flex"}"><b>Flexible, it varies</b><span>Any time of day. Advice uses “before” and “after” your workout instead of clock times</span></button>`}
 function quizCollect(){const q=qList()[qz.i],a=qz.a;
+  if(q.type==="split"){if(!a.split){toast("Pick a split, or let the app recommend one");return false}if(clash2()){toast("Choose how to make this split fit first");const c=$("#quiz .sclash");if(c)c.scrollIntoView({block:"center",behavior:"smooth"});return false}}
+  if(q.type==="when"){if(!a.when){toast("Pick one to continue");return false}if($("#qtime"))a.time=$("#qtime").value||q.def}
   if(q.type==="time")a[q.id]=$("#qtime").value||q.def;
   if(q.type==="text")a[q.id]=($("#qtext").value||"").trim().slice(0,24);
   if(q.type==="body"){const g=(id,lo,hi,n)=>{const t=$(id).value.trim();if(!t)return "";const v=num(t);if(v==null||v<lo||v>hi){toast(`Check your ${n}`);$(id).focus();return null}return v},w=g("#qbw",25,400,"weight"),h=w===null?null:g("#qbh",120,230,"height"),y=h===null?null:g("#qba",14,109,"age");if(w===null||h===null||y===null)return false;a.body={w,h,a:y,sex:$("#qbs").value}}
@@ -205,44 +279,59 @@ function quizCollect(){const q=qList()[qz.i],a=qz.a;
   if(q.type==="many"&&!(a[q.id]||[]).length){toast("Pick at least one");return false}
   if(q.type==="days"&&!q.free&&(a[q.id]||[]).length!==+a.days){toast("Pick "+a.days+" days");return false}
   return true}
-const clean=a=>({...a,avoid:(a.avoid||[]).filter(x=>x!=="none"),inj:(a.inj||[]).filter(x=>x!=="none"),sportDays:(a.sport||[]).some(x=>x!=="none")?a.sportDays||[]:[]});
-const week7=(pl,sp)=>`<div class="sched" style="margin-bottom:12px">${[1,2,3,4,5,6,0].map(d=>{const x=pl.days.find(y=>y.id===pl.sched[d]);return `<div class="sday ${x?"on":""}"><b>${DOWN[d]}</b><span>${(x?x.card:[(sp||[]).includes(d)?"Sport":"Rest"]).map(t=>`<i>${esc(t)}</i>`).join("")}</span></div>`}).join("")}</div>`;
-const dayRows=pl=>pl.days.map(d=>{const w=DOWN[pl.sched.indexOf(d.id)];return `<details class="pday"><summary><b>${w?w+" · ":""}${esc(d.name)}</b> <span class="mut">${esc(d.focus)} · ${d.type==="flow"?routineMins(d.routine)+" min":d.ex.length+" exercises"}</span></summary>${d.type==="flow"?`<p class="mut">${ROUTINES[d.routine][2].map(k=>esc(MOVES[k][0])).join(" · ")}</p>`:`<ol>${d.ex.map(e=>`<li><span class="pex"><span>${esc(e.name)} <span class="mut">${e.sets.length} × ${e.sets[0][1]}–${e.sets[e.sets.length-1][2]}</span></span>${CAT[e.name]?tierTag(e.name):""}</span></li>`).join("")}</ol>`}</details>`}).join("");
+const clean=a=>({...a,prio:(a.prio||[]).filter(x=>x!=="none"),avoid:(a.avoid||[]).filter(x=>x!=="none"),inj:(a.inj||[]).filter(x=>x!=="none"),sportDays:(a.sport||[]).some(x=>x!=="none")?a.sportDays||[]:[]});
+const week7=(pl,sp)=>`<div class="sched" style="margin-bottom:12px">${[1,2,3,4,5,6,0].map(d=>{const v=pl.sched[d],x=pl.rot&&/^r\d$/.test(v)?pl.days[+v[1]]:pl.days.find(y=>y.id===v);return `<div class="sday ${x?"on":""}"><b>${DOWN[d]}</b><span>${(x?x.card:[(sp||[]).includes(d)?"Sport":"Rest"]).map(t=>`<i>${esc(t)}</i>`).join("")}</span></div>`}).join("")}</div>`;
+const srT=e=>{const g=[];e.sets.forEach(x=>{const r=x[1]+"–"+x[2],l=g[g.length-1];if(l&&l[0]===r)l[1]++;else g.push([r,1])});return `${e.sets.length} sets: `+g.map(([r,n])=>`<span style="white-space:nowrap">${n>1&&g.length>1?n+" × ":""}${r}</span>`).join(", ")};
+const dayRows=pl=>pl.days.map(d=>{const w=DOWN[pl.sched.indexOf(d.id)];return `<details class="pday"><summary><b>${w?w+" · ":""}${esc(d.name)}</b> <span class="mut">${esc(d.focus)} · ${d.type==="flow"?routineMins(d.routine)+" min":d.ex.length+" exercises"+(d.min?", about "+d.min+" min":"")}</span></summary>${d.type==="flow"?`<p class="mut">${ROUTINES[d.routine][2].map(k=>esc(MOVES[k][0])).join(" · ")}</p>`:`<ol>${d.ex.map(e=>`<li><span class="pex"><span>${esc(e.name)} <span class="mut">${srT(e)}</span></span>${tierTag(e.name)}</span></li>`).join("")}</ol>`}</details>`}).join("");
 const monday=()=>mondayOf(new Date());
 function renderPreview(){const P=clean(qz.a),L=qList().length,plan=qz.plan=genPlan(P),fl=(P.health||[]).filter(x=>x!=="none"),has=logged()>0,early=[1,2,3].includes(new Date().getDay()),c=K()?K().cfg():null;
   const also=[c&&P.wake&&P.wake!==qz.was.wake?"wake-up time":"",c&&+P.steps&&P.steps!==qz.was.steps?"step goal":""].filter(Boolean);
-  box().innerHTML=qtop(L,L)+`<h2 class="qq">${P.name?esc(P.name)+", here’s":"Here’s"} your plan</h2><p class="mut qs">${plan.days.length} days a week for 12 weeks, built for ${GOALT[P.goal]||"you"}${P.equip==="home"?" at home":P.equip==="bw"?" with bodyweight":""}.</p>
+  const rc=recommend(P),bet=P.split!=="auto"&&rc.id!==plan.split&&rc.s[rc.id]-(rc.s[plan.split]||0)>=.5,X=SPL[plan.split],notes=[];
+  if(plan.prio.length)notes.push(`Extra work for ${plan.prio.map(x=>mnm(x).toLowerCase()).join(", ")}.`);
+  if(plan.rot)notes.push(`Your ${plan.rot.len} workouts rotate over ${plan.rot.n} lifting days, so each week starts where the last one stopped. Week 1 is shown.`);
+  if(plan.floor)notes.push(`No set goes to failure. You keep at least ${plan.floor} clean rep${plan.floor>1?"s":""} in reserve.`);
+  if(plan.split==="fb"&&liftN(P)>1&&rowOf(P.wdays))notes.push("Full-body days work best with a rest day between. Your days are back to back, so go easier on the second one.");
+  if(P.exp==="new"&&liftN(P)>4)notes.push("You can grow well on 3 or 4 days at first. Drop a day any time it feels like too much.");
+  box().innerHTML=qtop(L,L)+`<h2 class="qq">${P.name?esc(P.name)+", here’s":"Here’s"} your plan</h2><p class="mut qs">${plan.days.length} days a week for 12 weeks, built for ${GOALT[P.goal]||"you"}${P.equip==="home"?" at home":P.equip==="bw"?" with bodyweight":""}.</p><div class="ssum"><b>${esc(X.n)}</b>${P.split==="auto"?`<span>Chosen because ${esc(rc.why)}.</span>`:""}${notes.map(x=>`<span>${esc(x)}</span>`).join("")}</div>${bet?`<div class="ssum"><span>With all your answers in, <b>${esc(SPL[rc.id].n)}</b> may suit you better, because ${esc(rc.why)}.</span><button class="btn sm" data-q="try" data-v="${rc.id}">See that plan</button></div>`:""}
    ${fl.length?`<div class="note dl">${fl.includes("chest")?"<b>Chest pain or dizziness during exercise needs a medical check before you train.</b>":"Because of what you ticked, please check with your doctor before starting."} Stop any exercise that doesn’t feel right.</div>`:""}
-   ${week7(plan,P.sportDays)}${dayRows(plan)}<p class="mut" style="font-size:12.5px;margin:8px 2px">S, A and B are Jeff Nippard’s published tiers. ~ est. is this app’s estimate. Best tier first, then your equipment and limits.</p>
+   ${week7(plan,P.sportDays)}${dayRows(plan)}<p class="mut" style="font-size:12.5px;margin:8px 2px">S, A and B are Jeff Nippard’s published tiers. ~ est. is this app’s own estimate, not his. Unranked means neither. Picks also weigh stretch, stability, equipment and your limits.</p>
    <label class="field" style="margin-top:12px"><span>Week 1 starts</span><select id="qstart"><option value="${monday()}" ${early?"selected":""}>This week, from Monday ${fmtD(monday())}</option><option value="${today()}">Today, ${fmtD(today())}</option><option value="${addDays(monday(),7)}" ${early?"":"selected"}>Next Monday, ${fmtD(addDays(monday(),7))}</option></select></label>
+   <div class="note"><b>Your plan is fully customisable.</b> You can change your workout days, swap exercises, adjust sets and reps, and modify your training program at any time within the app. You’re not locked into this routine.</div>
    <button class="btn acc qnext" data-q="go">Start this plan</button><button class="btn" style="width:100%;margin-top:8px;min-height:46px" data-q="keep">Keep my current plan, just save my answers</button>
    <p class="mut" style="font-size:12.5px;text-align:center;margin-top:10px">${has?"Your current program is set aside with every workout in it, and you can go back to it. ":""}${also.length?`Also sets your ${also.join(" and ")}. `:""}Your calorie target doesn’t change. Not medical advice.</p>`;$("#quiz").scrollTop=0}
 function saveProfile(a){const m=meta(),b=a.body||{};m.profile={...a,body:undefined};
   if(b.h||b.a||b.sex)m.np={...(m.np||{}),...(b.h?{h:b.h}:{}),...(b.a?{a:b.a}:{}),...(b.sex?{sex:b.sex}:{})};
   if(b.w&&!lastKg()){D("body").e[today()]=r1(+b.w);touch("body")}
   if(K()){const c=K().cfg(),min=K().t2m;
-    if(a.wake&&a.wake!==qz.was.wake){const u=min(a.wake),g=min(a.time)-30,w=Math.min(u,g>0?g:u);c.wakeR=a.wake;c.wakeT=`${String(Math.floor(w/60)).padStart(2,"0")}:${String(w%60).padStart(2,"0")}`}
+    if(a.wake&&(a.wake!==qz.was.wake||a.when!==qz.was.when||a.when==="set"&&a.time!==qz.was.time)){const u=min(a.wake),g=a.when==="flex"?0:min(a.time)-30,w=Math.min(u,g>0?g:u);c.wakeR=a.wake;c.wakeT=`${String(Math.floor(w/60)).padStart(2,"0")}:${String(w%60).padStart(2,"0")}`}
     if(+a.steps&&a.steps!==qz.was.steps){const st=K().st,t=today();for(const d in st.days)if(d<t&&st.days[d].st!=null&&!st.days[d].g)st.days[d].g=K().goalOf(d);c.goalT=c.goalR=+a.steps;if(st.days[t])st.days[t].g=+a.steps}
     K().save()}
   touch("meta")}
+// Pilates days can leave too few lifting days for the chosen split, so that is checked before moving on
+function forward(){const id=qList()[qz.i].id;if(id==="flow"&&clash2())return renderClash();if(id==="split")openS="";qz.i++;renderQuiz()}
 document.addEventListener("click",e=>{const a=e.target.closest("[data-q]");if(!a||!qz)return;const k=a.dataset.q,L=qList();
   if(k==="quit"){closeQuiz();return}
   if(k==="back"){if(!qz.i)return closeQuiz();qz.i=Math.min(qz.i,L.length)-1;return renderQuiz()}
-  if(k==="one"){const at=qz.i;qz.a[L[at].id]=a.dataset.v;a.parentNode.querySelectorAll(".qopt").forEach(b=>b.setAttribute("aria-pressed",b===a));setTimeout(()=>{if(qz&&qz.i===at){qz.i++;renderQuiz()}},180);return}
-  if(k==="many"){const q=L[qz.i],v=a.dataset.v;let s=new Set(qz.a[q.id]||[]);if(v==="none")s=new Set(s.has("none")?[]:["none"]);else{s.delete("none");s.has(v)?s.delete(v):s.add(v)}qz.a[q.id]=[...s];a.parentNode.querySelectorAll(".qopt").forEach(b=>b.setAttribute("aria-pressed",s.has(b.dataset.v)));return}
+  if(k==="split"){const v=a.dataset.v,same=qz.a.split===v;openS=same&&openS===v?"":v;qz.a.split=v;const y=$("#quiz").scrollTop,top=a.getBoundingClientRect().top;renderQuiz();const b=document.querySelector(`#quiz [data-q="split"][data-v="${v}"]`);$("#quiz").scrollTop=y;$("#quiz").scrollTop+=b.getBoundingClientRect().top-Math.min(top,Math.max(90,top));return}
+  if(k==="when"){if($("#qtime"))qz.a.time=$("#qtime").value||qz.a.time;qz.a.when=a.dataset.v;return renderQuiz()}
+  if(k==="fixdays"||k==="fixsplit"||k==="fixflow"){const x=qz.a,late=L[qz.i].id!=="split";if(k==="fixdays"){x.days=a.dataset.v;delete x.wdays;if(late){qz.i=L.findIndex(q=>q.id==="wdays");toast("Now pick your "+x.days+" days")}}else if(k==="fixsplit"){x.split=openS=a.dataset.v;if(late)qz.i++}else{x.flow="none";if(late)qz.i++}return renderQuiz()}
+  if(k==="try"){qz.a.split=a.dataset.v;return renderPreview()}
+  if(k==="one"){const at=qz.i;qz.a[L[at].id]=a.dataset.v;a.parentNode.querySelectorAll(".qopt").forEach(b=>b.setAttribute("aria-pressed",b===a));setTimeout(()=>{if(qz&&qz.i===at)forward()},180);return}
+  if(k==="many"){const q=L[qz.i],v=a.dataset.v;let s=new Set(qz.a[q.id]||[]);if(v==="none")s=new Set(s.has("none")?[]:["none"]);else{s.delete("none");if(!s.has(v)&&q.max&&s.size>=q.max){toast(`Up to ${q.max}. Tap one to remove it first`);return}s.has(v)?s.delete(v):s.add(v)}qz.a[q.id]=[...s];a.parentNode.querySelectorAll(".qopt").forEach(b=>b.setAttribute("aria-pressed",s.has(b.dataset.v)));return}
   if(k==="day"){const q=L[qz.i],d=+a.dataset.v,s=new Set(qz.a[q.id]||[]);s.has(d)?s.delete(d):s.add(d);qz.a[q.id]=[...s];a.setAttribute("aria-pressed",s.has(d));const n=$("#qneed");if(n)n.textContent=s.size+" of "+qz.a.days+" picked";return}
-  if(k==="next"){if(!quizCollect())return;qz.i++;return renderQuiz()}
+  if(k==="next"){if(!quizCollect())return;return forward()}
   if(k==="keep"){saveProfile(qz.a);closeQuiz();render();toast("Answers saved");return}
   if(k==="go"){const pl=qz.plan,st=$("#qstart").value;saveProfile(qz.a);closeQuiz();switchPlan(pl,st);render();scrollTo(0,0);toast("Your plan is ready");if(window.TRN)TRN.first()}});
 document.addEventListener("keydown",e=>{if(qz&&e.key==="Enter"&&e.target.closest("#quiz input")){e.preventDefault();$('#quiz [data-q="next"]').click()}});
 
 /* ---- Program tab: Your plan ---- */
+const clockT=t=>{const p=String(t||"").split(":").map(Number);return p.length===2?new Date(2026,0,1,p[0],p[1]).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""};
 const lastClassic=()=>{const old=[...runs()].reverse().find(r=>!r.plan&&Object.keys(r.w).length);return old||null};
 function card(){const m=meta(),pl=m.plan,P=m.profile||{};
   if(!pl)return `<div class="card" style="margin-bottom:12px"><h3 style="font-size:24px">Your plan</h3><p class="mut" style="margin:4px 0 10px;font-size:13.5px">You’re on the original 12-week program. A 2-minute quiz can build one around your goal, days, equipment, sport and sore spots. Your current program and workouts are kept.</p><button class="btn acc" data-pq="quiz">${m.profile?"Retake the quiz":"Take the quiz"}</button></div>`;
-  const q=k=>{const x=QZ.find(z=>z.id===k).o,v=P[k];return [].concat(v||[]).filter(y=>y!=="none").map(y=>(x.find(o=>o[0]===y)||[])[1]).filter(Boolean).join(", ")},row=(l,v)=>v?`<tr><td class="mut">${l}</td><td style="text-align:right">${esc(v)}</td></tr>`:"";
-  return `<div class="card" style="margin-bottom:12px"><h3 style="font-size:24px">Your plan</h3><p class="mut" style="margin:4px 0 8px;font-size:13.5px">Made ${new Date(pl.made).toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})} for ${GOALT[pl.goal]||"you"}, ${DAYS.length} days a week. Changing it keeps everything you’ve logged.</p>
-   <details class="tools" style="margin:0 0 8px"><summary>Summary</summary><div class="tb"><table>${row("Goal",q("goal"))}${row("Experience",q("exp"))}${row("Session length",q("len"))}${row("Equipment",q("equip"))}${row("Avoiding",q("avoid"))}${row("Easier on",q("inj"))}${row("Sport",q("sport"))}</table>${dayRows({days:DAYS,sched:sched()})}</div></details>
+  const q=k=>{const x=(QZ.find(z=>z.id===k)||{}).o||[],v=P[k];return [].concat(v||[]).filter(y=>y!=="none").map(y=>(x.find(o=>o[0]===y)||[])[1]).filter(Boolean).join(", ")},row=(l,v)=>v?`<tr><td class="mut">${l}</td><td style="text-align:right">${esc(v)}</td></tr>`:"";
+  return `<div class="card" style="margin-bottom:12px"><h3 style="font-size:24px">Your plan</h3><p class="mut" style="margin:4px 0 8px;font-size:13.5px">Made ${new Date(pl.made).toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})} for ${GOALT[pl.goal]||"you"}, ${daysOf(1).length} days a week. Changing it keeps everything you’ve logged.</p>
+   <details class="tools" style="margin:0 0 8px"><summary>Summary</summary><div class="tb"><table>${row("Split",pl.split?SPL[pl.split].n+(pl.rot?", rotating":""):"")}${row("Goal",q("goal"))}${row("Priority",(pl.prio||[]).map(mnm).join(", "))}${row("Experience",q("exp"))}${row("Session length",q("len"))}${row("Training time",P.when==="flex"?"Varies":P.when==="set"?clockT(P.time):"")}${row("Equipment",q("equip"))}${row("Avoiding",q("avoid"))}${row("Easier on",q("inj"))}${row("Sport",q("sport"))}</table>${dayRows({days:daysOf(curWeek()),sched:sched()})}</div></details>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-pq="quiz">Retake the quiz</button><button class="btn ghost" data-pq="classic">Back to the original plan</button></div></div>`}
 function banner(){const m=meta();if(m.profile||m.quizX||logged()||runs().length)return "";return `<div class="card" style="margin-bottom:12px;border-color:#3d5a2c"><b>Make this plan yours</b><p class="mut" style="margin:4px 0 10px;font-size:13.5px">A 2-minute quiz builds a plan around your goal, days and equipment. Or start with the original below.</p><div style="display:flex;gap:8px"><button class="btn acc sm" data-pq="quiz">Take the quiz</button><button class="btn sm ghost" data-pq="no">Not now</button></div></div>`}
 document.addEventListener("click",e=>{const a=e.target.closest("[data-pq]");if(!a)return;const k=a.dataset.pq,old=lastClassic();
@@ -290,10 +379,13 @@ const library=()=>`<h3 class="blockh">Pilates & stretching</h3><div class="card"
 const css=document.createElement("style");css.textContent=`.ovl{position:fixed;inset:0;z-index:45;background:var(--bg);display:none;overflow:auto;overscroll-behavior:contain}.ovl.on{display:block}.ovlbox{max-width:560px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .qtop{display:flex;align-items:center;gap:10px;margin-bottom:18px}.qtop .btn{min-height:40px}.qbar{flex:1;height:6px;background:var(--p3);border-radius:3px;overflow:hidden}.qbar span{display:block;height:100%;background:var(--acc);transition:width .25s}.qq{font-size:32px;line-height:1.05;margin:0 0 6px}.qs{margin:0 0 14px;font-size:14px}.qbody{margin:10px 0 18px}
 .qopt{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;background:var(--p1);border:1px solid var(--line);border-radius:14px;padding:14px;margin:8px 0;min-height:56px}.qopt b{font-size:16px}.qopt span{font-size:13px;color:var(--mut)}.qopt[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:var(--done)}
+.scard{margin:8px 0;border-radius:14px}.scard .qopt{margin:0}.scard.on{border:1px solid var(--acc);background:var(--p1);overflow:hidden}.scard.on .qopt{border:0;border-radius:0;box-shadow:none}.srec{display:inline-block;font-style:normal;font-size:11.5px;font-weight:600;color:var(--acc2);border:1px solid #3d5a2c;border-radius:6px;padding:0 6px;margin-left:8px;white-space:nowrap}:root:not([data-theme=light]) .srec{color:var(--acc)}
+.sinfo{padding:4px 14px 12px}.sinfo dl{margin:10px 0 0;font-size:13.5px;line-height:1.4}.sinfo dt{color:var(--mut);font-size:12px;margin-top:8px}.sinfo dd{margin:0}.snote{font-size:13px;color:var(--mut);margin:10px 0 0}.swk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.swk span{background:var(--p2);border-radius:8px;padding:5px 0;text-align:center;font-size:clamp(9.5px,2.7vw,11.5px);color:var(--mut);white-space:nowrap}.swk span.on{background:var(--done);color:var(--ink);font-weight:600}.swk i{display:block;font-style:normal;font-weight:500;color:var(--mut);font-size:10.5px}
+.sclash{margin:0 14px 14px;border-left:3px solid var(--amb);padding:2px 0 2px 12px;font-size:13.5px}.scard>.sclash{margin-top:10px}.sclash p{margin:4px 0 8px;color:var(--mut)}.sclash .btn{display:block;width:100%;margin-top:6px;min-height:42px;white-space:normal}.ssum{background:var(--p1);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:13.5px}.ssum>b{display:block;font-size:15px}.ssum>span{display:block;color:var(--mut);margin-top:3px}.ssum span b{color:var(--ink)}.ssum .btn{margin-top:8px}
 .qdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:10px 0}.qdays button{border:1px solid var(--line);background:var(--p1);border-radius:12px;height:54px;font-weight:700;font-size:clamp(12px,3.6vw,15px);padding:0}.qdays button[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
 .ovl .qin{width:100%;height:56px;border:1px solid var(--line);background:var(--p1);border-radius:14px;padding:0 14px;font-size:20px;font-weight:600}.qnext{width:100%;min-height:54px;font-size:16px}
 .pday{background:var(--p1);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0}.pday summary{cursor:pointer;list-style:none;font-size:14px;min-height:24px}.pday summary::-webkit-details-marker{display:none}.pday ol{margin:8px 0 2px;padding-left:20px;font-size:13.5px}.pday li{margin:5px 0}.pex{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .fring2{position:relative;width:min(220px,58vw);aspect-ratio:1;margin:14px auto 10px}.fring2 svg{width:100%;height:100%}.fring2>div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1}.fring2 b{font:800 72px "Barlow Condensed",sans-serif}.fring2 span{font-size:13px}.flctl{display:grid;grid-template-columns:64px 1fr 64px;gap:10px}.flctl .btn{min-height:56px;font-size:18px}`;document.head.append(css);
-window.PLAN={banner,card,cool,flowDay,library,cue,best,safe,MUS,openQuiz,openFlow,genPlan,mins:routineMins,name:k=>ROUTINES[k][0],busy:()=>!!(qz||fp)};
+window.PLAN={banner,card,cool,flowDay,library,cue,best,safe,MUS,openQuiz,openFlow,genPlan,mins:routineMins,name:k=>ROUTINES[k][0],split:id=>SPL[id],recommend,clockT,mnm,prioM:()=>((meta().plan||{}).prio||(meta().profile||{}).prio||[]).flatMap(x=>PRIO[x]?PRIO[x][0]:[]),busy:()=>!!(qz||fp)};
 if(ui.tab==="train"||ui.tab==="plan")render();
 })();

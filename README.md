@@ -31,6 +31,8 @@ Recipes stay credited and linked to their creators. Only facts are stored (name,
 ## Wellness card, plans, trainer and photos
 Adapted from Mat's Hypertrophy 8 app (github.com/matthewlam-oss/GYM).
 - `plan.js` quiz, plan generator, Pilates and stretching player. A plan is saved as `meta.plan` and runs on the same 12 weeks, tiers and log. Changing plans sets the old run aside under `past`; runs with workouts are never deleted.
+- The quiz asks for a split (UL/PPL, Full Body, Upper/Lower, PPL, Upper/Lower + Arms & Weak Points, or recommend one) and up to three priority muscles. A plan saves `split`, `prio`, `floor` (fewest reps in reserve, for newer lifters) and, for PPL over 4 or 5 days, `rot`: the weekdays hold places `r0`, `r1`… and the six workouts rotate through them week by week.
+- Sets and reps changed by the person are in `meta.sr`, from a chosen week on.
 - `trainer.js` wellness card on Train, daily check-in, trainer and weekly review. Everything is worked out on the phone from the app's own log, recovery readings and `cookbook.js`. There is no AI service.
 - `photos.js` progress photos on Body, kept only in the phone's IndexedDB (`h12-photos`) and left out of backups.
 - Water: `day.wl` is the list of entries (minus numbers are subtractions), `day.w` the total, `day.wg` that day's goal.

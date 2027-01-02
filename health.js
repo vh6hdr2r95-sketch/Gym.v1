@@ -277,7 +277,7 @@ const hs=m=>{m=Math.round(m);return Math.floor(m/60)+"h "+m%60+"m"};
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}),clockM=m=>{m=((Math.round(m)%1440)+1440)%1440;return clock(new Date(2026,0,1,Math.floor(m/60),m%60))};
 const dn=(d,o)=>parseD(d).toLocaleDateString(undefined,o||{weekday:"short",day:"numeric",month:"short"}),wd=d=>parseD(d).toLocaleDateString(undefined,{weekday:"short"});
 const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short"})+", "+clock(t)};
-const wkOn=d=>sched()[parseD(d).getDay()],isTrain=d=>!!wkOn(d),goalOf=d=>(st.days[d]&&st.days[d].g)||(isTrain(d)?cfg().goalT:cfg().goalR);
+const wkOn=d=>sched(weekOfDate(d))[parseD(d).getDay()],isTrain=d=>!!wkOn(d),goalOf=d=>(st.days[d]&&st.days[d].g)||(isTrain(d)?cfg().goalT:cfg().goalR);
 const wkNo=d=>weekOfDate(d),B=(k,t,c="",x="")=>`<button class="btn ${c}" data-hl="${k}" ${x}>${t}</button>`;
 const seg=(k,cur,l)=>`<div class="seg ${l.length>4?"hv5":""}" role="group">${l.map(([v,t])=>`<button data-hl="${k}" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join("")}</div>`;
 const VIEWS=[["recov","Recovery"],["train","Training"],["sleep","Sleep"],["steps","Steps"],["health","Health"]];
