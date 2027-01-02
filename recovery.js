@@ -17,14 +17,17 @@ function weights(){if(wc)return wc;const m={},b=D("body").e;for(const d in days(
 function profile(d=today()){const np=D("meta").np||{},w=weights();let x=null;for(const k of w.k){if(k>d)break;x=w.m[k]}if(x==null&&w.k.length)x=w.m[w.k[0]];return {w:x,h:+np.h||0,a:+np.a||0,sex:np.sex||"m",act:+np.act||0}}
 const frac=()=>{const n=new Date();return Math.max(.01,(n.getHours()*60+n.getMinutes())/1440)};
 let lc=null;function lifts(d){if(!lc){lc={};K.sessionTimes().forEach(x=>{const k=E.ymd(new Date(x.s));lc[k]=(lc[k]||0)+(x.e-x.s)/36e5})}return lc[d]||0}
-const energy=d=>E.dayEnergy(days()[d],profile(d),{frac:d===today()?frac():1,lifts:lifts(d)});
+// true when active energy came only from an iPhone: it covers walking, not lifting
+const phoneOnly=d=>{const o=days()[d];if(!o||!(o.ae>0))return false;const k=((o.q&&o.q.ae)||[]).map(n=>(K.st.src[n]||{}).k);return !k.includes(0)&&(!!K.cfg().nowatch||(k.length>0&&k.every(x=>x===1)))};
+const worn=(d,e)=>e.actBy==="data"&&!phoneOnly(d); // a watch or tracker measured this day
+const energy=d=>E.dayEnergy(days()[d],profile(d),{frac:d===today()?frac():1,lifts:lifts(d),phone:phoneOnly(d)});
 const intake=d=>{const k=totals(peekDay(d)).kcal;return k>0?k:null};
 const fresh=()=>{wc=lc=null};
 function est(){
   const t=today(),p=profile(),I={};let dev=[],act=[];
-  for(let i=1;i<=28;i++){const d=shift(t,-i),k=intake(d);if(k!=null)I[d]=k;if(i<=14){const e=energy(d);if(e.act!=null)act.push(e.act);if(e.actBy==="data"&&e.total!=null)dev.push(e.total)}}
+  for(let i=1;i<=28;i++){const d=shift(t,-i),k=intake(d);if(k!=null)I[d]=k;if(i<=14){const e=energy(d);if(e.act!=null)act.push(e.act);if(worn(d,e)&&e.total!=null)dev.push(e.total)}}
   const ad=E.adaptive(I,weights().m,t),now=energy(t),T=E.tdee({adapt:ad,wear:{n:dev.length,v:E.mean(dev)},p});
-  return {p,now,ad,T,proj:E.project(now,p,{frac:frac(),usualAct:act.length>=3?E.mean(act):null}),bmr:E.bmr(p)}}
+  return {p,now,ad,T,proj:E.project(now,p,{frac:frac(),usualAct:act.length>=3?E.mean(act):null,tdee:!worn(t,now)&&T?T.v:null}),bmr:E.bmr(p)}}
 function balOf(d){if(d>=today())return null;const i=intake(d),e=energy(d).total;return i==null||e==null?null:i-e}
 // 7-day averages for the training advice
 function week(){fresh();const l=[];for(let i=1;i<=7;i++){const b=balOf(shift(today(),-i));if(b!=null)l.push(b)}const x=est();return {bal:l.length>=3?E.mean(l):null,tdee:x.T&&x.T.v,goal:(D("meta").cg||{}).goal}}
@@ -51,21 +54,21 @@ function sleepCard(){
   ${stg?`<div class="hstack" style="margin-top:14px" role="img" aria-label="${ks.map(k=>SG[k][0]+" "+hm(s[k])).join(", ")}">${ks.map(k=>`<i style="flex:${s[k]};background:${SG[k][1]}"></i>`).join("")}</div><div class="rstg">${ks.map(k=>`<div><span><i style="background:${SG[k][1]}"></i>${SG[k][0]}</span><b>${hs(s[k])}</b></div>`).join("")}</div>`:`<p class="mut" style="font-size:12.5px;margin:8px 0 0">No sleep stages for this night. They need a watch or tracker.</p>`}</section>`}
 function vital(k,n){const l=K.latest(k);if(!l)return `<div class="tile"><span>${n}</span><b>–</b><span>No readings yet</span></div>`;
   const b=H.baseline(days(),l.d,k),cmp=b&&b.m?`${b.z>=1?"Above":b.z<=-1?"Below":"Within"} your normal (${Math.round(b.m)})`:"Needs 7 days to compare";
-  return `<div class="tile"><span>${n}</span><b>${Math.round(l.v)}<small> ${k==="rhr"?"bpm":"ms"}</small></b><span>${cmp}<br>${l.d===today()?"Today":dn(l.d)} ${tag(prov(l.d,k))}</span></div>`}
+  return `<div class="tile"><span>${n}</span><b>${Math.round(l.v)}<small> ${k==="rhr"?"bpm":"ms"}</small></b><span>${cmp}<br>${l.d===today()?"Today":dn(l.d)} ${K.stale(k,l.d)?K.oldTag:tag(prov(l.d,k))}</span></div>`}
 function energyCard(x){
   const {now,proj,T,p,bmr}=x;
   if(now.rest==null&&now.act==null)return `<section class="card hgap"><h3>Energy burned</h3><p class="mut">${p.w?"Add your height, age and sex to estimate this, or connect a phone or watch that records it.":"Log a weigh-in on the Body tab, then add your height, age and sex. Or connect a phone or watch that records it."}</p>${R("prof","Add my details","acc")}</section>`;
-  const by=(k,m)=>k==="data"?prov(today(),m):k==="est"?"e":"",full=Math.max(proj?proj.total:0,(now.rest||0)+(now.act||0),1),rm=now.act==null?"No steps, workouts or watch data today":now.parts[0]==="measured"?"Includes walking and workouts":"From "+now.parts.join(" and ");
+  const by=(k,m)=>k==="data"?prov(today(),m):k==="est"?"e":"",full=Math.max(proj?proj.total:0,(now.rest||0)+(now.act||0),1),rm=now.act==null?"No steps, workouts or watch data today":now.parts[0]==="measured"&&now.actBy==="data"?phoneOnly(today())?"Measured by your phone":"Includes walking and workouts":"From "+now.parts.filter(x=>x!=="measured").join(" and ");
   return `<section class="card hgap"><div class="cth"><h3>Energy burned</h3><span class="mut">so far today</span></div>
   <div class="rbig"><b>${n0((now.rest||0)+(now.act||0))}</b><span>kcal${proj?` of about ${n0(proj.total)} by midnight`:""}</span></div>
   <div class="hstack rstack" role="img" aria-label="Resting ${now.rest||0}, active ${now.act||0} kilocalories so far"><i style="flex:${now.rest||0};background:${RC}"></i><i style="flex:${now.act||0};background:${AC}"></i><i style="flex:${Math.max(0,full-(now.rest||0)-(now.act||0))};background:var(--p3)"></i></div>
   ${row("Resting",kc(now.rest),tag(by(now.restBy,"be")),"",RC)}${row("Active",kc(now.act),tag(by(now.actBy,"ae")),rm,AC)}
-  <div class="rsep"></div>${proj?row("Projected full day",kc(proj.total),tag("e"),proj.by==="history"?"So far, plus your usual rest of the day":proj.by==="formula"?"So far, plus a formula for the rest of the day":"So far, plus resting energy only"):""}
+  <div class="rsep"></div>${proj?row("Projected full day",kc(proj.total),tag("e"),proj.by==="tdee"?"Your usual day, as no watch has recorded today":proj.by==="history"?"So far, plus your usual rest of the day":proj.by==="formula"?"So far, plus a formula for the rest of the day":"So far, plus resting energy only"):""}
   ${T?row("Estimated TDEE",kc(T.v),tag("e"),T.t):row("Estimated TDEE","–","","Add your details to work this out")}
   <details class="tools"><summary>How this is worked out</summary><div class="rnote">${T?T.all.map(a=>row(a.k==="trend"?"From food and weight":a.k==="device"?"From phone or watch":"From formula",kc(a.v)+(a.k==="trend"?` ± ${n0(x.ad.err)}`:""))).join(""):""}
   ${x.ad.v?`<p>The food and weight figure uses ${x.ad.need.foods} logged days and ${x.ad.need.weighs} weigh-ins. You averaged ${n0(x.ad.eat)} kcal while your weight moved ${sg(Math.round(x.ad.perWeek*100)/100)==="0"?"very little":`${x.ad.perWeek>0?"up":"down"} ${Math.abs(x.ad.perWeek).toFixed(2)} kg a week`}. Confidence: ${x.ad.conf}.</p>`
   :`<p>An estimate from your own food and weight trend appears after about 2 weeks: at least 6 weigh-ins and most days logged. So far: ${x.ad.need.weighs} weigh-in${x.ad.need.weighs===1?"":"s"}, ${x.ad.need.foods} full food day${x.ad.need.foods===1?"":"s"}${x.ad.noisy?". Your weight has varied too much for a fair estimate yet":""}.</p>`}
-  <p>When your phone or watch gives active energy, steps and workouts are not added on top. When it doesn’t, active energy is estimated from steps and the time you spend lifting.</p>${bmr?"":"<p>Resting energy needs your height, age and sex.</p>"}</div>${R("prof","Edit my details","sm")}</details></section>`}
+  <p>When your phone or watch gives active energy, steps and workouts are not added on top. When it doesn’t, active energy is estimated from steps and the time you spend lifting. Finish your workouts in Train so that time counts.</p><p>An iPhone by itself misses lifting. On days with no watch, the full-day figure uses your TDEE instead.</p>${bmr?"":"<p>Resting energy needs your height, age and sex.</p>"}</div>${R("prof","Edit my details","sm")}</details></section>`}
 const word=v=>v<0?"deficit":v>0?"surplus":"even";
 function balanceCard(dt,x){
   const t=today(),isT=dt===t,g=goals(),ate=totals(peekDay(dt)).kcal,cg=D("meta").cg||{},T=x.T,rem=g.kcal-ate,over=rem<0,e=isT?x.now:energy(dt),burned=e.rest!=null?(e.rest||0)+(e.act||0):null;
@@ -113,7 +116,7 @@ function history(){
 
 function view(){
   fresh();const x=est();
-  return head()+K.readyCard()+stepCard()+sleepCard()+`<div class="hmet">${vital("rhr","Resting heart rate")}${vital("hrv",`HRV (${K.hrvKind})`)}${K.latest("hr")?vital("hr","Heart rate"):""}</div>`+energyCard(x)+balanceCard(today(),x)+history()
+  return head()+K.readyCard()+stepCard()+sleepCard()+`<div class="hmet">${vital("rhr","Resting heart rate")}${K.cfg().nowatch&&(!K.latest("hrv")||K.stale("hrv",K.latest("hrv").d))?"":vital("hrv",`HRV (${K.hrvKind})`)}${K.latest("hr")?vital("hr","Heart rate"):""}</div>`+energyCard(x)+balanceCard(today(),x)+history()
   +`<p class="mut rlegend">${tag("m")} read by your phone or watch. ${tag("i")} from a Shortcut or export file. ${tag("h")} typed in by you. ${tag("e")} worked out by this app. Missing readings show as “–” and are never filled in. ${K.cloud()?"Synced readings pass through your private GitHub repository, which is cleared after each sync.":"Everything stays on this phone."} This isn’t medical advice.</p>`}
 function food(dt){if(dt>today())return "";try{fresh();return balanceCard(dt,est())}catch(e){return ""}}
 
@@ -126,16 +129,19 @@ function manual(d=today()){
   <label class="field"><span>Day</span><input id="rm_day" type="date" value="${d}" max="${today()}" min="${shift(today(),-365)}"></label>
   <div class="fgrid">${F("st","Steps","numeric")}${F("km","Distance walked, km")}</div>
   ${sOwn?`<div class="fgrid"><label class="field"><span>Fell asleep</span><input id="rm_b" type="time" value="${o.s?two(o.s.b):""}"></label><label class="field"><span>Woke up on this day</span><input id="rm_e" type="time" value="${o.s?two(o.s.e):""}"></label></div>`:`<p class="mut">Sleep: ${hm(slept(o.s))}, synced.</p>`}
-  <div class="fgrid">${F("rhr","Resting heart rate, bpm","numeric")}${F("hrv","HRV, ms","numeric")}</div>${R("mansave","Save","acc cbig")}`)}
+  <div class="fgrid">${F("rhr","Resting heart rate, bpm","numeric")}${F("hrv","HRV, ms","numeric")}</div><p class="mut" style="font-size:12.5px;margin:2px 0 8px">No watch? Before you get up, count your pulse for 60 seconds. That’s your resting heart rate.</p>
+  ${inp("rm_kg","Body weight, kg · saved to Body",D("body").e[d])}${R("mansave","Save","acc cbig")}`)}
 const LIM={st:[0,200000],km:[0,300],rhr:[20,200],hrv:[1,400]};
 function saveManual(){
   const d=$("#rm_day").value;if(!/^\d{4}-\d\d-\d\d$/.test(d)||d>today()){toast("Choose today or an earlier day");return}
   const set={};for(const k in LIM){const el=$("#rm_"+k);if(!el||el.disabled)continue;const t=el.value.trim().replace(/(\d),(\d{3})\b/g,"$1$2");if(!t){set[k]=null;continue}const v=num(t);if(v==null||v<LIM[k][0]||v>LIM[k][1]){toast(`${el.previousElementSibling.textContent}: enter ${LIM[k][0]} to ${n0(LIM[k][1])}`);el.focus();return}set[k]=k==="km"?Math.round(v*100)/100:Math.round(v)}
   let sl;const a=$("#rm_b"),b=$("#rm_e");if(a&&b){if(!a.value&&!b.value)sl=null;else if(!a.value||!b.value){toast("Enter both sleep times");return}else{const p=t=>t.split(":").map(Number),w=parseD(d),z=parseD(d);w.setHours(...p(b.value));z.setHours(...p(a.value));if(z>=w)z.setDate(z.getDate()-1);const m=Math.round((w-z)/6e4);if(m>960){toast("That’s more than 16 hours. Check the times");return}sl={a:m,u:m,b:z.getTime(),e:w.getTime(),src:"Entered by hand",o:"h"}}}
+  const wt=$("#rm_kg").value.trim();let kg=null;if(wt){kg=num(wt);if(kg==null||kg<25||kg>400){toast("Body weight: enter 25 to 400 kg");$("#rm_kg").focus();return}}
   const st=K.st,o=st.days[d]=st.days[d]||{};
   for(const k in set){if(set[k]==null){if(o[k]!=null){delete o[k];if(o.o)delete o.o[k];if(o.q)delete o.q[k]}}else{o[k]=set[k];(o.o=o.o||{})[k]="h";(o.q=o.q||{})[k]=["Entered by hand"]}}
   if(sl===null){delete o.s;delete st.seg[d]}else if(sl){o.s=sl;delete st.seg[d]}
   if(o.st!=null&&!o.g)o.g=K.goalOf(d);if(!Object.keys(o).length)delete st.days[d];
+  if(kg!=null&&D("body").e[d]!==kg){D("body").e[d]=Math.round(kg*10)/10;touch("body")}
   if(K.save()){closeSheet();keepScroll();toast("Saved")}}
 function details(){const n=D("meta").np||{};sheet(`<h3>My details</h3><p class="mut" style="margin:0 0 4px">Used to estimate resting energy and TDEE. Your weight comes from the Body tab.</p><div class="fgrid">${inp("rp_h","Height, cm",n.h||"","numeric")}${inp("rp_a","Age",n.a||"","numeric")}</div>
   <label class="field"><span>Sex, for the formula</span><select id="rp_s"><option value="m" ${n.sex!=="f"?"selected":""}>Male</option><option value="f" ${n.sex==="f"?"selected":""}>Female</option></select></label>

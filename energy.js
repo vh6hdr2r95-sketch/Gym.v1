@@ -16,25 +16,28 @@ function bmr(p){if(!p)return null;const w=+p.w,h=+p.h,a=+p.a;if(!(w>30&&w<350&&h
 
 /* ---------- one day ---------- */
 /* day: {st,km,ae,be}  p: {w,h,a,sex,act}  lifts: hours lifted in this app
-   frac: share of the day that has passed (1 for past days)
+   frac: share of the day that has passed (1 for past days)   phone: active energy came only from an iPhone, which notices walking but not lifting
    Returns {rest,act,total,restBy,actBy}. By: "data" (from the phone or watch) or "est" (this app's estimate). */
-function dayEnergy(day,p,{frac=1,lifts=0}={}){
+function dayEnergy(day,p,{frac=1,lifts=0,phone=false}={}){
   day=day||{};const B=bmr(p);let rest=null,restBy=null,act=null,actBy=null,parts=[];
   if(day.be>0&&(B==null||day.be>=.8*B*frac)){rest=day.be;restBy="data"} // much less than expected means the watch was off for part of the day
   else if(B!=null){rest=B*frac;restBy="est"}
   if(day.ae>0){act=day.ae;actBy="data";parts=["measured"]} // already includes walking and workouts, so neither is added again
-  else{const w=p&&+p.w>30?+p.w:null;let a=0,any=false;
+  if(!(day.ae>0)||(phone&&lifts>0)){const w=p&&+p.w>30?+p.w:null;let a=0,any=false;
     if(w&&(day.km>0||(day.st>0&&p.h>120))){const km=day.km>0?day.km:day.st*p.h*.414/1e5;a+=.5*w*km;any=true;parts.push("steps")}
     if(w&&lifts>0){a+=2.5*w*Math.min(lifts,3);any=true;parts.push("lifting")}
-    if(any){act=a;actBy="est"}}
+    if(any&&!(act>=a)){act=a;actBy="est"}else if(act==null)parts=[]} // phone only: the larger of the two is used, never both added
   return {rest:rest==null?null:Math.round(rest),act:act==null?null:Math.round(act),total:rest==null||act==null?null:Math.round(rest)+Math.round(act),restBy,actBy,parts}}
 
 // How much of a normal day's movement has happened by now (awake 6:30 am to 10:30 pm)
 const moved=frac=>clamp((frac*24-6.5)/16,0,1);
 /* Full-day projection for today = what is already burned + the rest of the day at your resting rate + your usual remaining movement. */
-function project(now,p,{frac,usualAct}){
+// tdee: pass it when no watch recorded today. Steps alone miss too much, so a usual day is the fairer guess.
+function project(now,p,{frac,usualAct,tdee}){
   if(now.rest==null)return null;const B=bmr(p),f=clamp(frac,.02,1);
-  const rest=now.rest+(B!=null?B*(1-f):now.rest/f*(1-f));let u=usualAct,by="history";
+  const rest=now.rest+(B!=null?B*(1-f):now.rest/f*(1-f));
+  if(tdee>0){const total=Math.round(Math.max(tdee,rest+(now.act||0)));return {rest:Math.round(rest),act:total-Math.round(rest),total,by:"tdee"}}
+  let u=usualAct,by="history";
   if(u==null){if(B!=null&&p.act>1){u=B*(p.act-1);by="formula"}else if(now.act!=null){u=0;by="none"}else return null}
   const act=(now.act||0)+u*(1-moved(f));return {rest:Math.round(rest),act:Math.round(act),total:Math.round(rest+act),by}}
 
