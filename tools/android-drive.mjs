@@ -17,14 +17,14 @@ ok("asks to connect on first open", /Connect Health Connect/.test(await run("doc
 await run("document.querySelector('[data-hl=connect]').click()"); await wait(4000);
 // Android's own permission screens, tapped the way a person would: Allow all, then Allow
 const front = () => /(topResumedActivity|ResumedActivity).*app\.hypertrophy12\.gym/.test(sh("adb shell dumpsys activity activities | grep -E 'ResumedActivity' || true"));
-const tapped = [];
+const tapped = [], [W, Hh] = sh("adb shell wm size").match(/(\d+)x(\d+)/).slice(1).map(Number);
 for (let i = 0; i < 24 && !front(); i++) {
   sh("adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true"); const xml = sh("adb shell cat /sdcard/u.xml || true");
   const nodes = [...xml.matchAll(/<node [^>]*>/g)].map(m => { const a = k => (m[0].match(new RegExp(` ${k}="([^"]*)"`)) || [])[1] || "", b = (a("bounds").match(/\d+/g) || []).map(Number); return { t: a("text") || a("content-desc"), on: a("enabled") === "true", x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }; });
   const want = [/^get started$/i, !tapped.some(t => /^allow all$/i.test(t)) && /^allow all$/i, /^allow$/i, /^allow access$/i].filter(Boolean);
   const hit = want.map(w => nodes.find(n => w.test(n.t) && n.on)).find(Boolean);
-  if (i < 3 || !hit) shot("2-permission-" + i);
-  if (hit) { tapped.push(hit.t); sh(`adb shell input tap ${hit.x} ${hit.y}`); if (/^allow$/i.test(hit.t)) tapped.push("--"); } else { console.log("On screen:", nodes.map(n => n.t).filter(Boolean).join(" | ")); sh("adb shell input swipe 500 1500 500 600 300"); }
+  if (i < 8) shot("2-permission-" + i);
+  if (hit) { tapped.push(hit.t); sh(`adb shell input tap ${hit.x} ${hit.y}`); if (/^allow$/i.test(hit.t)) tapped.push("--"); } else { console.log("On screen:", nodes.map(n => n.t).filter(Boolean).join(" | ")); sh(`adb shell input swipe ${W / 2} ${Math.round(Hh * .7)} ${W / 2} ${Math.round(Hh * .35)} 400`); }
   if (/^allow( access)?$/i.test(hit?.t || "")) tapped.splice(0, tapped.length, ...tapped.filter(t => !/^allow all$/i.test(t))); // the next screen has its own switch
   await wait(3000);
 }
