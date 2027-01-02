@@ -11,12 +11,10 @@ adb shell pm grant $TEST android.permission.health.READ_HEALTH_DATA_IN_BACKGROUN
 adb shell am instrument -w $TEST/androidx.test.runner.AndroidJUnitRunner | tee shots/test.txt
 adb logcat -d | grep H12TEST || true
 grep -q "^OK (" shots/test.txt
-# 2. the app opens, and shows those readings after access is given
+# 2. the app opens, and shows those readings after a person allows access
 adb logcat -c
 adb shell am start -W -n $APP/.MainActivity; sleep 15; adb exec-out screencap -p > shots/1-first-open.png
-for p in STEPS DISTANCE ACTIVE_CALORIES_BURNED TOTAL_CALORIES_BURNED BASAL_METABOLIC_RATE HEART_RATE RESTING_HEART_RATE HEART_RATE_VARIABILITY SLEEP; do adb shell pm grant $APP android.permission.health.READ_$p; done
-adb shell pm grant $APP android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND || true
-timeout 300 node tools/android-drive.mjs || { adb exec-out screencap -p > shots/stuck.png; adb logcat -d | grep -E "AndroidRuntime|Capacitor|chromium|H12" | tail -60; exit 1; }
+timeout 300 node tools/android-drive.mjs || { adb exec-out screencap -p > shots/stuck.png; adb logcat -d | grep -E "AndroidRuntime|Capacitor" | tail -40; exit 1; }
 adb logcat -d > shots/log.txt
 ! grep -E "FATAL EXCEPTION" shots/log.txt
 adb shell dumpsys jobscheduler | grep -A12 "$APP" > shots/jobs.txt || true
