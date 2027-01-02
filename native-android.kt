@@ -86,7 +86,23 @@ internal object Totals {
         val out = try { read(context, days).also { good++ } } catch (e: Exception) {
             miss.put("Steps and energy"); JSObject().put("q", JSObject()).put("est", JSObject())
         }
-        val q = out.getJSObject("q")!!; val est = out.getJSObject("est")!!; val src = JSObject()
+        val q = out.getJSObject("q")!!; val est = out.getJSObject("est")!!; val src = JSObject() // getJSObject gives copies, so both are put back at the end
+
+        // Health Connect's merged totals skip apps missing from its priority list. If that leaves nothing at all, one app's own records are used for each day, never two added together.
+        suspend fun <T : Record> own(key: String, type: KClass<T>, one: (T) -> Triple<Instant, Double, String>) {
+            if (!may(type) || (q.getJSObject(key)?.length() ?: 0) > 0) return
+            try {
+                val v = JSObject(); val who = JSObject()
+                all(client, type, from).map(one).groupBy { it.first.atZone(zone).toLocalDate().toString() }.forEach { (day, l) ->
+                    val app = l.groupBy { it.third }.mapValues { e -> e.value.sumOf { it.second } }.maxByOrNull { it.value }!!
+                    if (app.value > 0) { v.put(day, app.value); who.put(day, JSArray().put(app.key)) }
+                }
+                q.put(key, v); src.put(key, who)
+            } catch (e: Exception) { /* the merged totals stay as they were */ }
+        }
+        own("st", StepsRecord::class) { Triple(it.startTime, it.count.toDouble(), it.metadata.dataOrigin.packageName) }
+        own("km", DistanceRecord::class) { Triple(it.startTime, it.distance.inKilometers, it.metadata.dataOrigin.packageName) }
+        own("ae", ActiveCaloriesBurnedRecord::class) { Triple(it.startTime, it.energy.inKilocalories, it.metadata.dataOrigin.packageName) }
 
         fun points(key: String, rows: List<Triple<Instant, Double, String>>, last: Boolean) {
             val v = JSObject(); val who = JSObject()
@@ -140,7 +156,7 @@ internal object Totals {
             good++
         } catch (e: Exception) { miss.put("Sleep") }
         if (good == 0) throw IllegalStateException("Health Connect could not be read")
-        out.put("src", src); out.put("sleep", sleep); out.put("miss", miss); out.put("from", from.toEpochMilli())
+        out.put("q", q); out.put("est", est); out.put("src", src); out.put("sleep", sleep); out.put("miss", miss); out.put("from", from.toEpochMilli())
         return out
     }
 

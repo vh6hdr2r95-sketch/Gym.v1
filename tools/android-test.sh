@@ -9,7 +9,7 @@ for p in STEPS DISTANCE ACTIVE_CALORIES_BURNED HEART_RATE RESTING_HEART_RATE HEA
 adb shell pm grant $TEST android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND || true
 # 1. the health code against the real Health Connect
 adb shell am instrument -w $TEST/androidx.test.runner.AndroidJUnitRunner | tee shots/test.txt
-adb logcat -d | grep -E "H12TEST|HealthConnect" | tail -40 || true
+adb logcat -d | grep H12TEST || true
 grep -q "^OK (" shots/test.txt
 # 2. the app opens, and shows those readings after access is given
 adb logcat -c
