@@ -354,7 +354,7 @@ async function nstart(){
 // next workout on the calendar that isn't finished yet
 function nextWorkout(){for(let i=0;i<8;i++){const d=shift(today(),i),id=wkOn(d),n=wkNo(d);if(id&&n>=1&&n<=WEEKS.length&&!sessDone(n,id))return {d,id,n,s:W(n).s[id]||{},dl:!!WEEKS[n-1].dl}}return null}
 // share of lifts whose recorded RIR says you're finishing closer to failure than planned, or losing strength
-function fatigue(){let seen=0,hit=0;const names=[];const n=Math.min(WEEKS.length,Math.max(1,curWeek()));DAYS.forEach(d=>d.ex.forEach(ex=>{const nm=exName(n,d.id,ex);if(names.includes(nm))return;const ses=sessionsOf(n+1>WEEKS.length?WEEKS.length:n+1,d.id,ex,nm);if(ses.length<2||n-ses[0].n>2)return;if(!ses[0].l.some(x=>num(x.rir)!=null))return;seen++;if(fatigued(ses[0],ses[1])){hit++;names.push(nm)}}));return {v:seen>=3?Math.min(1,hit/seen*2):null,seen,hit,names}}
+function fatigue(){let seen=0,hit=0;const names=[];const n=Math.min(WEEKS.length,Math.max(1,curWeek()));DAYS.forEach(d=>d.ex.forEach(ex=>{const nm=exName(n,d.id,ex);if(names.includes(nm))return;const ses=sessionsOf(n+1>WEEKS.length?WEEKS.length:n+1,d.id,ex,nm);if(ses.length<2||ses[0].past||n-ses[0].n>2)return;if(!ses[0].l.some(x=>num(x.rir)!=null))return;seen++;if(fatigued(ses[0],ses[1])){hit++;names.push(nm)}}));return {v:seen>=3?Math.min(1,hit/seen*2):null,seen,hit,names}}
 const ready=(d=today())=>{const f=fatigue();return {...H.readiness(st.days,d,{target:cfg().sleep,fatigue:f.v,felt:st.days[d]&&st.days[d].fe}),f}};
 
 const FELT=["Fresh","Good","OK","Tired","Exhausted"];
@@ -438,7 +438,7 @@ const partDay=l=>{const b=window.HR&&Energy.bmr(HR._.profile(l.d));return !!b&&l
 const val=(k,v)=>METRICS[k].d?v.toFixed(METRICS[k].d===2?1:METRICS[k].d):n0(v);
 function sessionTimes(){const o=[];for(let n=1;n<=WEEKS.length;n++)DAYS.forEach(d=>{const s=W(n).s[d.id];if(s&&s.start&&s.fin&&s.fin-s.start<216e5)o.push({s:s.start,e:s.fin,t:`${d.name}, week ${n}`})});
   // workouts from before a program reset still count towards the energy burned on their day
-  (D("past").l||[]).forEach(r=>{for(const k in r.w)DAYS.forEach(d=>{const s=r.w[k].s[d.id];if(s&&s.start&&s.fin&&s.fin-s.start<216e5)o.push({s:s.start,e:s.fin,t:`${d.name}, earlier program`})})});return o}
+  ((D("past").l)||[]).forEach(r=>{for(const k in r.w)DAYS.forEach(d=>{const s=r.w[k].s[d.id];if(s&&s.start&&s.fin&&s.fin-s.start<216e5)o.push({s:s.start,e:s.fin,t:`${d.name}, earlier program`})})});return o}
 const linked=(w,ss)=>ss.find(x=>Math.min(x.e,w.e)-Math.max(x.s,w.s)>.4*Math.min(x.e-x.s||6e4,w.e-w.s));
 const freeWeights=()=>{const e=D("body").e;return Object.keys(st.days).filter(d=>st.days[d].kg!=null&&e[d]==null&&d<=today())};
 function connCard(){
