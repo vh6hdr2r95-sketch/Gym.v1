@@ -256,14 +256,15 @@ const H=window.HealthData,{ui,$,esc,num,today,parseD,busy,saveUI,DAYS,WEEKS,SFUL
 const LS="h12-health",PEND="h12-health-pending",SC="H12 Health",HDAYS=400;
 const SHARED="H12 Health Sync Access",INSTALL="https://www.icloud.com/shortcuts/f54f799dc4634dff8544e8d8d308cad5"; // the ready-made shortcut. Its name here must match exactly
 const EXTRA=["ex","rr","ox","vo","bf","wo"]; // nothing in this app uses these, so they are never imported or offered
-const CFG0={goalT:10000,goalR:10000,sleep:480,wakeT:"",wakeR:"",wind:15,extra:15,bak:false,hide:[...EXTRA],prio:[]};
+const HAND=["kg"],SKIP=[...EXTRA,...HAND]; // body weight is typed in by hand. Weights already imported are kept
+const CFG0={goalT:10000,goalR:10000,sleep:480,wakeT:"",wakeR:"",wind:15,extra:15,bak:false,hide:[...SKIP],prio:[]};
 const blank=()=>({v:1,on:false,last:0,via:"",cfg:{...CFG0},days:{},seg:{},wo:[],src:{}});
 let st=blank();
 const load=()=>{try{const x=JSON.parse(localStorage.getItem(LS)||"null");if(x&&x.v===1)st={...blank(),...x,cfg:{...CFG0,...x.cfg}}}catch(e){}};load();
 function trim(){if(st.trim)return;st.trim=1;cfg().hide=[...new Set([...(cfg().hide||[]),...EXTRA])];for(const d in st.days){const o=st.days[d];EXTRA.forEach(k=>{delete o[k];if(o.q)delete o.q[k];if(o.o)delete o.o[k]})}st.wo=[];for(const s in st.src)st.src[s].m=st.src[s].m.filter(k=>!EXTRA.includes(k)&&k!=="hr");if(Object.keys(st.days).length)save()}
 function save(){try{localStorage.setItem(LS,JSON.stringify(st));return true}catch(e){toast("Your phone's storage for this app is full");return false}}
 const cfg=()=>st.cfg;
-function upg(){const was=JSON.stringify(st);cfg().hide=[...new Set([...(cfg().hide||[]),...EXTRA])];
+function upg(){const was=JSON.stringify(st);cfg().hide=[...new Set([...(cfg().hide||[]),...SKIP])];
   // people who already sync keep using the shortcut they built
   if(![SC,SHARED].includes(cfg().sc))cfg().sc=st.via==="shortcut"||(window.H12Cloud&&H12Cloud.on())?SC:SHARED;
   if(cfg().sc===SC)cfg().own=true;
@@ -466,7 +467,7 @@ function healthView(){
   if(src.length)h+=`<section class="card hgap"><h3>Data sources</h3><p class="mut" style="margin:2px 0 4px;font-size:13px">${native?"Apple Health merges readings from your devices, so nothing is counted twice. For sleep, the highest one with sleep stages is used.":"When two devices record the same minutes, only the higher one counts. Reordering applies from the next sync."}</p>${src.map((s,i)=>`<div class="hrow"><span><b>${i+1}. ${esc(s)}</b><small>${st.src[s].m.map(k=>k==="sleep"?"Sleep":k==="wo"?"Workouts":k==="hr"?"Heart rate":METRICS[k].n).join(", ")} · ${dn(H.ymd(new Date(st.src[s].last)))}</small></span>${i?B("up","↑","sm",`data-s="${esc(s)}" aria-label="Move ${esc(s)} up"`):""}</div>`).join("")}</section>`;
   const sw=(k,on,t,x)=>`<button class="hsw" data-hl="tog" data-k="${k}" role="switch" aria-checked="${on}"><span>${t}${x?`<small>${x}</small>`:""}</span><i></i></button>`;
   h+=`<section class="card hgap"><h3>Settings</h3>${sw("nowatch",!!cfg().nowatch,"I don’t use a watch or tracker","Uses your phone’s readings and estimates, and hides HRV.")}${sw("bak",cfg().bak,"Include health data in backups","Off keeps it out of the backup file.")}
-  <details class="tools"><summary>What to import</summary>${[["sleep","Sleep"],...Object.keys(METRICS).filter(k=>!EXTRA.includes(k)).map(k=>[k,METRICS[k].n])].map(([k,n])=>sw("m:"+k,!cfg().hide.includes(k),n)).join("")}</details>
+  <details class="tools"><summary>What to import</summary>${[["sleep","Sleep"],...Object.keys(METRICS).filter(k=>!SKIP.includes(k)).map(k=>[k,METRICS[k].n])].map(([k,n])=>sw("m:"+k,!cfg().hide.includes(k),n)).join("")}<p class="mut" style="font-size:12.5px">Body weight isn’t imported. Log it in the Body tab.</p></details>
   ${native?"":`<details class="tools"><summary>Apple Health permissions</summary><p style="font-size:13.5px">iOS controls these, not this app. On your iPhone open <b>Settings → Apps → Health → Data Access & Devices → Shortcuts</b> and switch readings on or off. This app only ever sees what your shortcut copies.</p></details>`}
   ${(native&&connected())||(!connected()&&Object.keys(st.src).length)?B("off","Disconnect Apple Health","sm ghost"):""}</section>`;
   return h}
@@ -479,7 +480,7 @@ const order=s=>{const i=cfg().prio.indexOf(s);return i<0?50+(st.src[s].k??2):i};
 
 /* ---------- setup guide ---------- */
 const BLOCKS=[["#steps","Steps","Steps"],["#sleep","Sleep","Sleep (Sleep Analysis)"],["#hrv","Heart rate variability","Heart Rate Variability"],["#resting hr","Resting heart rate","Resting Heart Rate"],["#distance","Distance","Walking + Running Distance, unit km"],["#active","Active energy","Active Energy, unit kcal"],["#resting energy","Resting energy","Resting Energy, unit kcal"],["#exercise","Exercise minutes","Exercise Minutes, unit min"],["#weight","Body weight","Weight, unit kg"],["#body fat","Body fat","Body Fat Percentage"],["#respiratory","Respiratory rate","Respiratory Rate"],["#oxygen","Blood oxygen","Blood Oxygen (Oxygen Saturation)"],["#vo2","VO₂ max","Cardio Fitness (VO₂ Max)"],["#workouts","Workouts","Workouts: use Type instead of Value"],["#heart rate","Workout heart rate","Heart Rate, last 1 day only (large)"]];
-const KEEP=["#steps","#sleep","#hrv","#resting hr","#distance","#active","#resting energy","#weight"]; // everything the Recovery screen uses
+const KEEP=["#steps","#sleep","#hrv","#resting hr","#distance","#active","#resting energy"]; // everything the Recovery screen uses
 const tpl=h=>h+"\n\n=\n\n=\n\n=\n";
 const v=t=>`<em class="hvar">${t}</em>`;
 const ICL=`<a class="btn acc cbig" style="display:grid;color:var(--accink)" href="${INSTALL}" target="_blank" rel="noopener" data-hl="install">Download Health Sync Shortcut</a>`;
