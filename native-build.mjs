@@ -180,6 +180,9 @@ ${drop.map(p => `    <uses-permission android:name="android.permission.health.${
 `, "xmlns:tools");
   put(M, 'android:allowBackup="true"', 'android:allowBackup="false"', 'android:allowBackup="false"'); // keeps health data out of Google's cloud backup
   if (BUILD) { const G = "android/app/build.gradle", s = read(G), n = s.replace(/versionCode \d+/, "versionCode " + BUILD).replace(/versionName "[^"]*"/, `versionName "1.${BUILD}"`); if (n === s && !s.includes("versionCode " + BUILD)) throw new Error("build.gradle has changed, so the version number couldn't be set."); write(G, n); }
+  // the strips behind the phone's own status and button bars match the app
+  const Y = R + "res/values/styles.xml", y = read(Y), z = y.replace(/(<style name="AppTheme\.NoActionBar"[^>]*>)/, '$1\n        <item name="android:windowBackground">@color/ic_launcher_background</item>');
+  if (!y.includes("@color/ic_launcher_background")) { if (z === y) throw new Error("styles.xml has changed, so the dark background couldn't be set."); write(Y, z); }
   fs.mkdirSync(R + "res/drawable-nodpi", { recursive: true });
   fs.copyFileSync("icon-maskable-512.png", R + "res/drawable-nodpi/h12_icon.png");
   for (const f of ["ic_launcher", "ic_launcher_round"]) write(R + `res/mipmap-anydpi-v26/${f}.xml`, `<?xml version="1.0" encoding="utf-8"?>
