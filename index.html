@@ -314,6 +314,7 @@ details.tools[open] summary::before{content:"▾ "}
 .fwater{margin-bottom:12px;padding:12px}
 .wtop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .wopen{display:block;width:100%;background:none;border:0;padding:0 0 10px;text-align:left}.wopen .tr,.wsum .tr{display:block;margin-top:7px}.tr>b{display:block}
+.srr{display:grid;grid-template-columns:minmax(0,1fr) 62px auto 62px 42px;gap:8px;align-items:center;margin:8px 0}.srr input{width:100%;height:44px;background:var(--p2);border:1px solid var(--line);border-radius:10px;text-align:center;font-weight:600;color:var(--ink)}
 .wadd,.went{display:flex;gap:6px;align-items:center}
 .wadd input,.went input{flex:1;min-width:0;width:100%;height:44px;background:var(--p2);border:1px solid var(--line);border-radius:10px;text-align:center;font-size:16px;font-weight:600;color:var(--ink)}
 .wadd .btn{min-height:44px;flex:none}.wpm{margin-bottom:6px}.wpm .btn{flex:1}.wm{min-width:48px;font-size:18px}
@@ -368,6 +369,11 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
    hands sizing back to the page; the normal iPhone date and time pickers still open on tap. */
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0!important;-webkit-min-logical-width:0;max-width:100%;min-height:46px;margin:0;text-align:left;line-height:1.35}
 input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.35em}
+/* every time box: one height, text centred up and down, a small clock, and the whole box opens the phone's own picker in its own 12 or 24-hour style */
+input[type=time],.field input[type=time],.ovl input[type=time].qin{display:flex;align-items:center;position:relative;height:48px;min-height:48px;padding:0 38px 0 14px;font-size:16px;font-weight:600;line-height:normal;border-radius:12px;font-variant-numeric:tabular-nums;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f9a94' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px}
+input[type=time]::-webkit-date-and-time-value{margin:0;min-height:0;text-align:left}
+input[type=time]::-webkit-calendar-picker-indicator,.field input[type=time]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.fgrid:has(input[type=time]){grid-template-columns:repeat(auto-fit,minmax(min(100%,134px),1fr))}
 .field,.fgrid>*,.tiles>*,.card>*{min-width:0;max-width:100%}
 .card>.cchips{max-width:none}
 /* side-by-side fields: two columns while each has room, one column when it doesn't; boxes line up even if a label wraps */
@@ -389,8 +395,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.35em}
 .timer .l:empty{display:none}
 .timer .in>div:first-child{margin-right:auto}
 @media (max-width:359px){
-  input[type=time],input[type=date]{position:relative;padding-left:10px;padding-right:8px}
-  input[type=time]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+  input[type=date]{padding-left:10px;padding-right:8px}
   .srow input::placeholder{font-size:14px}
   .timer .in{gap:4px 6px}.timer .btn{padding:6px 8px}.timer .t{min-width:62px;font-size:27px}
   .fsum{grid-template-columns:88px minmax(0,1fr);gap:4px 10px}
@@ -556,7 +561,10 @@ const TIER={S:0,A:1,B:2},easyEq=n=>/machine|cable|press$|pec deck|pulldown/i.tes
 const noTier={t:"",v:-1,eq:""},catOf=n=>CAT[n]||noTier;
 const sortAlts=l=>[...l].sort((a,b)=>(TIER[catOf(a).t]??3)-(TIER[catOf(b).t]??3)||catOf(b).v-catOf(a).v||easyEq(a)-easyEq(b));
 const tierTag=n=>{const c=CAT[n];return c?`<span class="tier t${c.t} ${c.v?"":"est"}">${c.v?c.t+" tier":"~"+c.t+" est."}</span>`:`<span class="tier est">Unranked</span>`};
-const effort=w=>w.dl?"4–5 RIR · easy sets, reduce fatigue":w.rir+" RIR · "+(w.reload?"restore readiness":"controlled hard sets")+(w.peak?", main lifts keep 1":"");
+// Quiz plans for newer lifters keep a minimum number of reps in reserve: no set is planned to failure
+const rirFloor=()=>(D("meta").plan||{}).floor||0,floorT=t=>{const f=rirFloor(),v=(String(t).match(/\d+/g)||[]).map(x=>Math.max(f,+x));return !f||!v.length?t:v[0]===v[v.length-1]?String(v[0]):v[0]+"–"+v[v.length-1]};
+const wkNote=w=>w.peak&&rirFloor()?`The hardest weeks of the block. Still keep about ${rirFloor()} clean rep${rirFloor()>1?"s":""} in reserve on every set.`:w.note;
+const effort=w=>w.dl?"4–5 RIR · easy sets, reduce fatigue":floorT(w.rir)+" RIR · "+(w.reload?"restore readiness":"controlled hard sets")+(w.peak&&rirFloor()<1?", main lifts keep 1":"");
 // t = target RIR for [first set, later sets, last isolation set]
 const WEEKS=[
  {n:1,blk:"Block 1",title:"Establish baseline",rir:"2–3",t:["3","2","2"],note:"Find repeatable working loads and keep form consistent."},
@@ -578,13 +586,19 @@ const DOWN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],DOWL=["Sunday","Monday","
 const SCHED0=["","ua","la","","ub","lb","ar"],WEEK=[1,2,3,4,5,6,0];
 const SCARD={"":["Rest"],ua:["Upper","A"],la:["Lower","A"],ub:["Upper","B"],lb:["Lower","B"],ar:["Arms","& WP"]},SFULL={"":"Rest",ua:"Upper A",la:"Lower A",ub:"Upper B",lb:"Lower B",ar:"Arms & Weak Points"};
 const ok7=x=>Array.isArray(x)&&x.length===7&&x.every(v=>SCARD.hasOwnProperty(v));
-function sched(){const x=D("meta").sched;const p=D("meta").plan;return ok7(x)?x:p&&ok7(p.sched)?p.sched:SCHED0}
-const dowOf=id=>sched().indexOf(id),dowTxt=id=>{const i=dowOf(id);return i<0?"":DOWN[i]+" · "};
+function schedRaw(){const x=D("meta").sched;const p=D("meta").plan;return ok7(x)?x:p&&ok7(p.sched)?p.sched:SCHED0}
+// A rotating plan (Push, Pull, Legs over 4 or 5 days) keeps places r0, r1… on its weekdays. Each week starts where the last one stopped.
+const rotOf=()=>{const p=D("meta").plan;return p&&p.rot&&DAYS[0]===p.days[0]?p.rot:null};
+const resolve=(v,n)=>{const r=rotOf();return r&&/^r\d$/.test(v)?DAYS[((n-1)*r.n+ +v[1])%r.len].id:v};
+function sched(n){const k=Math.min(NW,Math.max(1,n||curWeek()));return rotOf()?schedRaw().map(v=>resolve(v,k)):schedRaw()}
+function daysOf(n){const r=rotOf();return r?[...Array(r.n)].map((_,i)=>DAYS[((n-1)*r.n+i)%r.len]).concat(DAYS.slice(r.len)):DAYS}
+const dowOf=id=>sched(ui.week).indexOf(id),dowTxt=id=>{const i=dowOf(id);return i<0?"":DOWN[i]+" · "};
 const daySmall=(id,t)=>`${dowOf(id)<0?"":`<i>${DOWN[dowOf(id)]}</i>`}<i>${t}</i>`;
-const dayList=()=>[...DAYS].sort((a,b)=>{const f=x=>{const i=dowOf(x.id);return i<0?9:WEEK.indexOf(i)};return f(a)-f(b)});
+const dayList=()=>[...daysOf(ui.week||curWeek())].sort((a,b)=>{const f=x=>{const i=dowOf(x.id);return i<0?9:WEEK.indexOf(i)};return f(a)-f(b)});
 // each workout sits on one day only: picking one that is already placed swaps the two days
-function setSched(i,id){const x=[...sched()],was=x[i],j=id?x.indexOf(id):-1;if(was===id)return;x[i]=id;if(j>=0)x[j]=was;D("meta").sched=x;touch("meta");const y=scrollY;render();scrollTo(0,y);
-  toast(j>=0?`${DOWN[i]}: ${SFULL[id]} · ${DOWN[j]}: ${SFULL[was]}`:`${DOWN[i]}: ${SFULL[id]}`)}
+const nmOf=v=>SFULL[resolve(v,ui.week||curWeek())];
+function setSched(i,id){const x=[...schedRaw()],was=x[i],j=id?x.indexOf(id):-1;if(was===id)return;x[i]=id;if(j>=0)x[j]=was;D("meta").sched=x;touch("meta");const y=scrollY;render();scrollTo(0,y);
+  toast(j>=0?`${DOWN[i]}: ${nmOf(id)} · ${DOWN[j]}: ${nmOf(was)}`:`${DOWN[i]}: ${nmOf(id)}`)}
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.sday)setSched(+t.dataset.sday,t.value)});
 const DAY_IDX=Object.fromEntries(DAYS.map((d,i)=>[d.id,i]));
 const exById={};DAYS.forEach(d=>d.ex.forEach(e=>{exById[e.id]=e;e.day=d.id}));
@@ -594,9 +608,9 @@ const CLASSIC=DAYS.slice(),CARD0={...SCARD},FULL0={...SFULL},wipe=o=>Object.keys
 function planDays(pl){return pl&&Array.isArray(pl.days)&&pl.days.length&&pl.days.every(d=>d&&/^[\w-]+$/.test(d.id)&&Array.isArray(d.ex))?pl.days:CLASSIC}
 function setDays(l){if(l.length===DAYS.length&&l.every((d,i)=>d===DAYS[i]))return;DAYS.length=0;DAYS.push(...l);
   wipe(DAY_IDX);wipe(exById);DAYS.forEach((d,i)=>{DAY_IDX[d.id]=i;d.ex.forEach(e=>{exById[e.id]=e;e.day=d.id})})}
-function applyPlan(){const l=planDays(D("meta").plan);setDays(l);TOT=NW*l.length;wipe(SCARD);wipe(SFULL);
-  if(l===CLASSIC){Object.assign(SCARD,CARD0);Object.assign(SFULL,FULL0)}else{SCARD[""]=["Rest"];SFULL[""]="Rest";l.forEach(d=>{SCARD[d.id]=d.card||[d.name];SFULL[d.id]=d.name})}
-  document.documentElement.style.setProperty("--nd",l.length===6?3:l.length);if(ui.day&&!DAY_IDX.hasOwnProperty(ui.day))ui.day=""}
+function applyPlan(){const p=D("meta").plan,l=planDays(p),r=l!==CLASSIC&&p.rot;setDays(l);TOT=NW*(r?r.n+l.length-r.len:l.length);wipe(SCARD);wipe(SFULL);
+  if(l===CLASSIC){Object.assign(SCARD,CARD0);Object.assign(SFULL,FULL0)}else{SCARD[""]=["Rest"];SFULL[""]="Rest";l.forEach(d=>{SCARD[d.id]=d.card||[d.name];SFULL[d.id]=d.name});if(r)for(let i=0;i<r.n;i++)SCARD["r"+i]=[""]}
+  const nd=TOT/NW;document.documentElement.style.setProperty("--nd",nd>5?3:nd);if(ui.day&&!DAY_IDX.hasOwnProperty(ui.day))ui.day=""}
 
 /* ================= HELPERS ================= */
 const $=s=>document.querySelector(s);
@@ -695,8 +709,8 @@ function migrate(){
 // Food, weigh-ins, targets, health readings, exercise notes, the weekly schedule and exercise swaps stay.
 const runs=()=>docs.past&&Array.isArray(docs.past.l)?docs.past.l:[];
 // reads an earlier program with the same functions as the current one. Nothing is changed or saved while it runs
-function inRun(r,f){const m=D("meta"),sw=m.swaps,keep=[],days=DAYS.slice();setDays(planDays(r.plan));for(let k=1;k<=NW;k++){keep[k]=docs["w"+k];docs["w"+k]=r.w["w"+k]||{t:0,s:{}}}m.swaps=r.swaps||{};
-  try{return f()}finally{for(let k=1;k<=NW;k++){if(keep[k])docs["w"+k]=keep[k];else delete docs["w"+k]}m.swaps=sw;setDays(days)}}
+function inRun(r,f){const m=D("meta"),sw=m.swaps,sr=m.sr,pl=m.plan,keep=[],days=DAYS.slice();setDays(planDays(r.plan));for(let k=1;k<=NW;k++){keep[k]=docs["w"+k];docs["w"+k]=r.w["w"+k]||{t:0,s:{}}}m.swaps=r.swaps||{};m.sr=r.sr;m.plan=r.plan;
+  try{return f()}finally{for(let k=1;k<=NW;k++){if(keep[k])docs["w"+k]=keep[k];else delete docs["w"+k]}m.swaps=sw;if(sr)m.sr=sr;else delete m.sr;if(pl)m.plan=pl;else delete m.plan;setDays(days)}}
 const lastWk=r=>Math.max(0,...Object.keys(r.w).map(k=>+k.slice(1)));
 const logged=()=>{let c=0;for(let k=1;k<=NW;k++)Object.values(W(k).s).forEach(x=>{if(x&&(x.fin||x.note||Object.values(x.sets||{}).some(l=>Array.isArray(l)&&l.some(y=>y&&(y.d||y.w||y.r)))))c++});return c};
 const firstWeek=()=>{timer=null;saveTimer();tick();ui.week=curWeek();ui.day="";ui.tab="train";pickOpen();saveUI()};
@@ -704,13 +718,13 @@ const copy=x=>JSON.parse(JSON.stringify(x)),used=w=>Object.values(w).some(x=>Obj
 // puts the current run into the history and empties the 12 weeks. A run with workouts in it is never dropped
 function setAside(){
   pinAll();const m=D("meta"),w={};if(!Array.isArray(D("past").l))docs.past.l=[];for(let k=1;k<=NW;k++)if(Object.keys(W(k).s).length)w["w"+k]=W(k);
-  docs.past.l=runs().filter(r=>used(r.w));runs().push({start:m.start,end:today(),swaps:copy(m.swaps||{}),w,...(m.plan?{plan:m.plan}:{}),sched:[...sched()]});touch("past");
+  docs.past.l=runs().filter(r=>used(r.w));runs().push({start:m.start,end:today(),swaps:copy(m.swaps||{}),w,...(m.plan?{plan:m.plan}:{}),...(m.sr?{sr:copy(m.sr)}:{}),sched:[...schedRaw()]});touch("past");
   for(let k=1;k<=NW;k++){docs["w"+k]={t:0,s:{}};touch("w"+k)}}
 // makes an earlier run the current one again, with its own plan, timetable and swaps
 function bringBack(r){const m=D("meta");for(let k=1;k<=NW;k++){docs["w"+k]=r.w["w"+k]||{t:0,s:{}};touch("w"+k)}
-  m.start=r.start;m.swaps=r.swaps||{};const same=JSON.stringify(m.plan||0)===JSON.stringify(r.plan||0);if(r.plan)m.plan=r.plan;else delete m.plan;if(r.sched)m.sched=r.sched;else if(!same)delete m.sched;touch("meta");applyPlan()}
+  m.start=r.start;m.swaps=r.swaps||{};const same=JSON.stringify(m.plan||0)===JSON.stringify(r.plan||0);if(r.plan)m.plan=r.plan;else delete m.plan;if(r.sr)m.sr=r.sr;else delete m.sr;if(r.sched)m.sched=r.sched;else if(!same)delete m.sched;touch("meta");applyPlan()}
 function resetProgram(){
-  setAside();const m=D("meta");Object.values(m.swaps||{}).forEach(x=>{x.from=1});m.start=today();touch("meta");firstWeek()}
+  setAside();const m=D("meta");[...Object.values(m.swaps||{}),...Object.values(m.sr||{})].forEach(x=>{x.from=1});m.start=today();touch("meta");firstWeek()}
 // anything logged since is set aside too, so undoing never loses a workout
 function undoReset(){
   const r=runs().pop();if(!r)return;if(logged()){setAside()}touch("past");bringBack(r);firstWeek()}
@@ -718,16 +732,19 @@ function undoReset(){
 function switchPlan(pl,start,resume){
   setAside();const m=D("meta"),l=runs(),i=l.map(r=>!r.plan).lastIndexOf(true),old=i>=0?l[i]:null;
   if(!pl&&resume&&old){l.splice(i,1);old.start=addDays(old.start,7*Math.round((parseD(today())-parseD(old.end))/6048e5));bringBack(old)}
-  else{if(pl){m.plan=pl;m.swaps={};m.sched=[...pl.sched]}else{delete m.plan;m.swaps=copy(old&&old.swaps||{});Object.values(m.swaps).forEach(x=>{x.from=1});if(old&&old.sched)m.sched=[...old.sched];else delete m.sched}
+  else{delete m.sr;if(pl){m.plan=pl;m.swaps={};m.sched=[...pl.sched]}else{delete m.plan;m.swaps=copy(old&&old.swaps||{});if(old&&old.sr)m.sr=copy(old.sr);[...Object.values(m.swaps),...Object.values(m.sr||{})].forEach(x=>{x.from=1});if(old&&old.sched)m.sched=[...old.sched];else delete m.sched}
     m.start=start||today();touch("meta");applyPlan()}
   firstWeek()}
 function curWeek(){const m=D("meta");const d=Math.floor((parseD(today())-parseD(m.start||mondayOf(new Date())))/864e5);return Math.min(NW,Math.max(1,Math.floor(d/7)+1))}
 function exName(n,day,ex){const s=W(n).s[day];if(s&&s.swap&&s.swap[ex.id])return s.swap[ex.id];if(s&&s.nm&&s.nm[ex.id])return s.nm[ex.id];const p=D("meta").swaps[ex.id];if(p&&n>=p.from)return p.name;return ex.name}
+// sets and reps the person changed themselves: {from week, sets}. Earlier weeks keep what they had
+const ownSets=(n,id)=>{const o=(D("meta").sr||{})[id];return o&&n>=o.from&&Array.isArray(o.sets)&&o.sets.length?o.sets:null};
 function plannedSets(n,ex){
-  const wk=WEEKS[n-1],last=ex.sets.length-1,name=exName(n,ex.day,ex),c=name!==ex.name&&CAT[name];
-  if(c&&c.r)ex={...ex,sets:ex.sets.map((s,i)=>[s[0],...c.r[i?1:0]])};
+  const wk=WEEKS[n-1],name=exName(n,ex.day,ex),c=name!==ex.name&&CAT[name],own=ownSets(n,ex.id);
+  if(own)ex={...ex,sets:own};else if(c&&c.r)ex={...ex,sets:ex.sets.map((s,i)=>[s[0],...c.r[i?1:0]])};
+  const last=ex.sets.length-1,ff=ex.nf?1:0; // nf: free-weight isolation, so the last set stops a rep short of failure
   if(wk.dl)return [{lab:"Easy",lo:ex.sets[last][1],hi:ex.sets[last][2],rirT:"4–5 RIR"}];
-  return ex.sets.map((s,i)=>({lab:s[0],lo:s[1],hi:s[2],rirT:(i===0?wk.t[0]:ex.iso&&i===last?wk.t[2]:wk.t[1])+" RIR",hot:wk.peak&&ex.iso&&i===last?1:0}));
+  return ex.sets.map((s,i)=>({lab:s[0],lo:s[1],hi:s[2],rirT:floorT(i===0?wk.t[0]:ex.iso&&!ff&&i===last?wk.t[2]:wk.t[1])+" RIR",hot:wk.peak&&ex.iso&&!ff&&!rirFloor()&&i===last?1:0}));
 }
 // "Lighter loads, +1 RIR": set from Progress > Sleep after you confirm it, for one workout only (s.adj)
 const adjOf=(n,day)=>{const s=W(n).s[day];return s&&s.adj&&!WEEKS[n-1].dl?s.adj:null};
@@ -747,7 +764,7 @@ const rng=t=>{const m=String(t||"").match(/\d+/g);return m?[+m[0],+(m[1]||m[0])]
 let PAST=false;
 function sessionsOf(n,day,ex,name){
   const all=[];
-  for(let k=Math.min(n,NW);k>=1;k--){if(WEEKS[k-1].dl)continue;for(const d of DAYS){if(order(k,d.id)>=order(n,day))continue;logsIn(k,d).forEach(({e,name:nm,l})=>{if(nm!==name)return;const dn=l.map((x,i)=>({...x,i,tr:rng(x.tg)||rng(plannedSets(k,e)[Math.min(i,e.sets.length-1)].rirT)})).filter(x=>x.d);if(dn.length)all.push({o:order(k,d.id),n:k,day:d.id,dayName:d.name,slot:e.id,l:dn,adj:!!adjOf(k,d.id)})})}}
+  for(let k=Math.min(n,NW);k>=1;k--){if(WEEKS[k-1].dl)continue;for(const d of DAYS){if(order(k,d.id)>=order(n,day))continue;logsIn(k,d).forEach(({e,name:nm,l})=>{if(nm!==name)return;const dn=l.map((x,i)=>({...x,i,tr:rng(x.tg)||rng((p=>p[Math.min(i,p.length-1)])(plannedSets(k,e)).rirT)})).filter(x=>x.d);if(dn.length)all.push({o:order(k,d.id),n:k,day:d.id,dayName:d.name,slot:e.id,l:dn,adj:!!adjOf(k,d.id)})})}}
   // earlier programs follow on behind, so the first weeks after a reset still show last time's weights
   const now=!PAST&&runs();if(now&&now.length){PAST=true;try{now.slice().reverse().forEach((r,i)=>{const end=lastWk(r);inRun(r,()=>sessionsOf(NW+1,DAYS[0].id,ex,name)).forEach(x=>all.push({...x,o:x.o-1e3*(i+1),n:x.n-end-NW*i,wk:x.n,past:1}))})}finally{PAST=false}}
   if(PAST)return all;
@@ -765,7 +782,7 @@ function fatigued(a,b){
 function suggest(n,day,ex,name,plan){
   const wk=WEEKS[n-1],ses=sessionsOf(n,day,ex,name),p=ses[0];
   if(!p)return null;
-  const inc=incOf(name,ex),tired=fatigued(p,ses[1]),lastI=ex.sets.length-1;
+  const inc=incOf(name,ex),tired=fatigued(p,ses[1]),lastI=(ownSets(n,ex.id)||ex.sets).length-1;
   const match=i=>{for(const q of ses){const x=q.l.find(y=>y.i===i);if(x)return {...x,n:q.n,past:q.past}}const x=p.l[Math.min(i,p.l.length-1)];return {...x,n:p.n,past:p.past,fb:x.i<i}};
   // the deload set matches the last (lighter, higher-rep) set of a normal week
   const refs=plan.map((_,i)=>match(wk.dl?lastI:i));
@@ -801,13 +818,13 @@ const r1b=x=>Math.max(0,Math.round(x*100)/100);
 function bestBefore(name,n,day){let b=0;for(let k=1;k<=NW;k++)for(const d of DAYS){if(order(k,d.id)>=order(n,day))continue;logsIn(k,d).forEach(({name:nm,l})=>{if(nm!==name)return;l.forEach(x=>{if(x.d){const w=num(x.w),r=num(x.r);if(w!=null&&r)b=Math.max(b,e1rm(w,r))}})})}if(!PAST){PAST=true;try{runs().forEach(r=>{b=Math.max(b,inRun(r,()=>bestBefore(name,NW+1,DAYS[0].id)))})}finally{PAST=false}}return b}
 function counts(n,day){if(DAYS[DAY_IDX[day]].type==="flow"){const s=W(n).s[day];return {t:1,dn:s&&s.fin?1:0}}let t=0,dn=0;DAYS[DAY_IDX[day]].ex.forEach(ex=>{const ps=setsFor(n,day,ex);t+=ps.length;const l=S(n,day).sets[ex.id]||[];for(let i=0;i<ps.length;i++)if(l[i]&&l[i].d)dn++});return {t,dn}}
 function sessDone(n,day){const s=W(n).s[day];if(!s)return false;if(s.fin)return true;const c=counts(n,day);return c.t>0&&c.dn===c.t}
-function weekDone(n){return DAYS.filter(d=>sessDone(n,d.id)).length}
+function weekDone(n){return daysOf(n).filter(d=>sessDone(n,d.id)).length}
 function totalDone(){let c=0;for(let k=1;k<=NW;k++)c+=weekDone(k);return c}
 
 /* ================= RENDER ================= */
 const $main=$("#main");
 function render(){
-  $("#hdays").textContent=WEEK.filter(i=>sched()[i]).map(i=>DOWN[i]).join(" · ")||"No training days set";
+  $("#hdays").textContent=WEEK.filter(i=>schedRaw()[i]).map(i=>DOWN[i]).join(" · ")||"No training days set";
   pendingRender=false;
   document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===ui.tab?"page":"false"));
   if(ui.tab==="train")renderTrain();else if(ui.tab==="food")renderFood();else if(ui.tab==="prog")renderProg();else if(ui.tab==="body")renderBody();else renderPlan();
@@ -817,19 +834,19 @@ function heroHTML(n){
   return `<section class="hero ${wk.dl?"dl":""}"><div class="wk">${n}<small> / ${NW}</small></div><div class="blk">${esc(wk.blk.toUpperCase())}</div><h2>${esc(wk.title)}</h2><div class="mut" style="font-size:13.5px">${esc(effort(wk))}</div>
   <div class="bar"><span style="width:${tot/TOT*100}%"></span></div><div class="barlab"><span>${tot} of ${TOT} sessions finished</span><span>${Math.round(tot/TOT*100)}%</span></div></section>`;
 }
-function weeksHTML(sel,attr){const cw=curWeek();return `<div class="weeks" role="group" aria-label="Week">${WEEKS.map(w=>`<button data-${attr}="${w.n}" aria-pressed="${w.n===sel}" class="${w.dl?"dl":""} ${w.n===cw?"now":""}" aria-label="Week ${w.n}${w.dl?" deload":""}${w.n===cw?" (this week)":""}"><i><b style="width:${weekDone(w.n)/DAYS.length*100}%"></b></i>${w.n}</button>`).join("")}</div>`}
+function weeksHTML(sel,attr){const cw=curWeek();return `<div class="weeks" role="group" aria-label="Week">${WEEKS.map(w=>`<button data-${attr}="${w.n}" aria-pressed="${w.n===sel}" class="${w.dl?"dl":""} ${w.n===cw?"now":""}" aria-label="Week ${w.n}${w.dl?" deload":""}${w.n===cw?" (this week)":""}"><i><b style="width:${weekDone(w.n)/daysOf(w.n).length*100}%"></b></i>${w.n}</button>`).join("")}</div>`}
 const CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 function renderTrain(){
   const n=ui.week,day=ui.day,wk=WEEKS[n-1],d=DAYS[DAY_IDX[day]],s=S(n,day),c=counts(n,day);
   let h=(window.TRN?TRN.today():"")+(window.PLAN?PLAN.banner():"")+heroHTML(n)+weeksHTML(n,"week");
-  h+=`<div class="sect"><h2>Week ${n} workouts</h2><span class="mut" style="font-size:13px">${weekDone(n)}/${DAYS.length} complete</span></div><div class="days">`;
+  h+=`<div class="sect"><h2>Week ${n} workouts</h2><span class="mut" style="font-size:13px">${weekDone(n)}/${daysOf(n).length} complete</span></div><div class="days">`;
   h+=dayList().map(x=>{const cc=counts(n,x.id),f=sessDone(n,x.id);return `<button data-day="${x.id}" aria-pressed="${x.id===day}" class="${f?"fin":""}">${esc(x.sn||x.name)}<small>${daySmall(x.id,f?"Done":cc.dn+"/"+cc.t)}</small></button>`}).join("")+`</div>`;
   const pct=c.t?c.dn/c.t:0,C=2*Math.PI*25;
   h+=`<div class="sess"><div style="flex:1"><h2>${esc(d.name)}</h2><div class="mut" style="font-size:13px">${dowOf(day)<0?"":DOWL[dowOf(day)]+" · "}${esc(d.focus)}${d.type==="flow"?"":` · ${c.t} sets`}${s.fin?" · finished "+new Date(s.fin).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}):""}</div></div>
     <div class="ring" aria-label="${c.dn} of ${c.t} sets done"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" stroke="var(--p3)" stroke-width="5" fill="none"/><circle id="ringArc" cx="29" cy="29" r="25" stroke="var(--acc)" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct)}"/></svg><b id="ringTxt">${c.dn}/${c.t}</b></div></div>`;
   if(d.type==="flow"){$main.innerHTML=h+(window.PLAN?PLAN.flowDay(n,day,d):"");return}
-  h+=`<div class="note ${wk.dl?"dl":""}">${esc(wk.note)}</div>`;
+  h+=`<div class="note ${wk.dl?"dl":""}">${esc(wkNote(wk))}</div>`;
   if(!wk.dl)h+=`<div class="chips"><button class="chip" data-act="light" aria-pressed="${!!s.light}">${s.light?"Lighter day on: 1 set each":"Short on time? Lighter day"}</button>${s.adj?`<button class="chip" data-hl="unadj" aria-pressed="true">Eased for recovery · Undo</button>`:""}</div>`;
   d.ex.forEach(ex=>{h+=exHTML(n,day,ex)});
   h+=`<label class="field"><span>Session notes</span><textarea id="note" rows="3" placeholder="Sleep, energy, pain, machine settings…">${esc(s.note)}</textarea></label>`;
@@ -845,7 +862,7 @@ function exHTML(n,day,ex){
   h+=`</div><div class="acts"><button class="btn sm" data-act="swap">Swap</button><button class="btn sm ghost" data-act="guide" aria-label="Guide for ${esc(name)}">Guide</button></div></div>`;
   if(sg){const p=sg.p,desc=p.l.map(setTxt).join(", "),anyR=p.l.some(x=>num(x.rir)!=null);
     h+=`<div class="prev"><div>Last time · W${p.past?p.wk+", earlier program":p.n}${p.day!==day?" "+esc(p.dayName):""}: <b>${esc(desc)}</b>${anyR?' <span class="mut">(@ = your RIR)</span>':""}<br><span class="${sg.up?"up":""}">${esc(sg.msg)}</span></div><button class="btn sm acc" data-act="useload">Use load</button></div>`;
-  } else h+=`<div class="prev"><div class="mut">First time on this lift: pick a load that leaves ${esc(WEEKS[n-1].rir)} clean reps in reserve.</div></div>`;
+  } else h+=`<div class="prev"><div class="mut">First time on this lift: pick a load that leaves ${esc(floorT(WEEKS[n-1].rir))} clean reps in reserve.</div></div>`;
   h+=`<div class="grid gh"><span>SET</span><span>KG</span><span>REPS</span><span>MY RIR<i>optional</i></span><span>DONE</span></div>`;
   plan.forEach((ps,i)=>{const L=log[i],pv=sg&&sg.refs[i],sw=sg&&sg.per[i];
     h+=`<div class="grid srow ${L.d?"done":""}" data-i="${i}"><div class="lab"><b class="${ps.lab==="Top"?"top":ps.hot?"fail":""}">${esc(ps.lab)}</b><span>${ps.lo}–${ps.hi} reps</span><span class="aim">aim ${ps.rirT}</span></div>
@@ -891,7 +908,7 @@ function allNames(){const set=new Set();DAYS.forEach(d=>d.ex.forEach(e=>set.add(
 // every program, oldest first. o keeps them in order, past marks the ones from before a reset
 function historyAll(name){const l=runs();return [...l.flatMap((r,i)=>inRun(r,()=>historyOf(name)).map(x=>({...x,o:x.n-100*(l.length-i),past:l.length-i}))),...historyOf(name).map(x=>({...x,o:x.n}))]}
 function historyOf(name){const rows=[];for(let k=1;k<=NW;k++){let best=null,vol=0,sets=0;DAYS.forEach(d=>logsIn(k,d).forEach(({name:nm,l})=>{if(nm!==name)return;l.forEach(x=>{const w=num(x.w),r=num(x.r);if(x.d&&w!=null&&r){sets++;vol+=w*r;const v=e1rm(w,r);if(!best||v>best.e)best={e:v,w,r,rir:x.rir}}})}));if(best)rows.push({n:k,...best,vol,sets,dl:!!WEEKS[k-1].dl})}return rows}
-function muscleSets(n){const done={},plan={};MUSCLES.forEach(m=>{done[m]=0;plan[m]=0});DAYS.forEach(d=>d.ex.forEach(e=>{const ps=setsFor(n,d.id,e),l=(W(n).s[d.id]&&W(n).s[d.id].sets[e.id])||[];ps.forEach((_,i)=>{plan[e.m]+=1;if(e.m2)plan[e.m2]+=.5;if(l[i]&&l[i].d){done[e.m]+=1;if(e.m2)done[e.m2]+=.5}})}));return {done,plan}}
+function muscleSets(n){const done={},plan={};MUSCLES.forEach(m=>{done[m]=0;plan[m]=0});daysOf(n).forEach(d=>d.ex.forEach(e=>{const ps=setsFor(n,d.id,e),l=(W(n).s[d.id]&&W(n).s[d.id].sets[e.id])||[];ps.forEach((_,i)=>{plan[e.m]+=1;if(e.m2)plan[e.m2]+=.5;if(l[i]&&l[i].d){done[e.m]+=1;if(e.m2)done[e.m2]+=.5}})}));return {done,plan}}
 function lineChart(points,{h=170,yFmt=v=>Math.round(v),xLabels,avg,target}={}){
   const W0=Math.max(280,Math.min(($main.clientWidth||340)-30,530)),H=h,pl=38,pr=10,pt=12,pb=24;
   const ys=points.map(p=>p.y).concat(avg?avg.map(p=>p.y):[]);if(!ys.length)return "";if(target!=null)ys.push(target);
@@ -912,7 +929,7 @@ function renderProg(){
   for(let k=1;k<=NW;k++)DAYS.forEach(d=>{logsIn(k,d).forEach(({l})=>l.forEach(x=>{const w=num(x.w),r=num(x.r);if(x.d){sets++;if(w!=null&&r)vol+=w*r}}))});
   const prs=prList();
   let h=(window.TRN?TRN.reviewCard():"")+`<div class="tiles"><div class="tile"><b>${tot}<small style="font-size:16px;color:var(--mut)">/${TOT}</small></b><span>Sessions finished</span></div><div class="tile"><b>${Math.round(tot/TOT*100)}%</b><span>Program done</span></div><div class="tile"><b>${sets}</b><span>Working sets logged</span></div><div class="tile"><b>${vol>=1000?r1(vol/1000)+"t":Math.round(vol)}</b><span>Total volume lifted</span></div></div>`;
-  h+=`<div class="card"><h3 style="font-size:22px">Sessions across 12 weeks</h3><p class="mut" style="margin:2px 0 10px;font-size:13px">Each block is one workout. Weeks 6 and 12 are deloads.</p><div class="comp">${WEEKS.map(w=>`<div class="c ${w.dl?"dl":""}"><span>W${w.n}</span>${DAYS.map(d=>{const f=sessDone(w.n,d.id),c=counts(w.n,d.id);return `<i class="${f?"f":c.dn?"p":""}" title="${esc(d.name)}"></i>`}).join("")}</div>`).join("")}</div>
+  h+=`<div class="card"><h3 style="font-size:22px">Sessions across 12 weeks</h3><p class="mut" style="margin:2px 0 10px;font-size:13px">Each block is one workout. Weeks 6 and 12 are deloads.</p><div class="comp">${WEEKS.map(w=>`<div class="c ${w.dl?"dl":""}"><span>W${w.n}</span>${daysOf(w.n).map(d=>{const f=sessDone(w.n,d.id),c=counts(w.n,d.id);return `<i class="${f?"f":c.dn?"p":""}" title="${esc(d.name)}"></i>`}).join("")}</div>`).join("")}</div>
   <div class="barlab" style="margin-top:10px"><span><i style="display:inline-block;width:10px;height:10px;background:var(--acc);border-radius:2px"></i> finished &nbsp; <i style="display:inline-block;width:10px;height:10px;background:#5b7a33;border-radius:2px"></i> started</span><span>${tot} / ${TOT}</span></div></div>`;
   const names=allNames();if(!names.includes(ui.exSel))ui.exSel=names[0];
   const every=historyAll(ui.exSel),now=every.filter(r=>!r.past),hist=every.slice().sort((a,b)=>(a.past||0)-(b.past||0)||a.n-b.n),top=every.reduce((b,r)=>!b||r.e>b.e?r:b,null),chart=now.length?now:every.filter(r=>r.past===hist[0].past);
@@ -971,21 +988,22 @@ function renderBody(){
 /* program */
 function renderPlan(){
   const m=D("meta");
-  let h=(window.PLAN?PLAN.card():"")+(window.TRN?TRN.card():"")+`<div class="card"><h3 style="font-size:26px">12-week program</h3><p class="mut" style="margin:2px 0 8px;font-size:13.5px">${m.plan?`${esc(DAYS.map(d=>d.name).join(", "))}. Two 5-week blocks, each followed by a deload.`:"Upper A, Lower A, Upper B, Lower B, then an arms and weak points day. Two 5-week blocks, each followed by a deload. Arms get trained three times a week."}</p>
-  <div class="sched">${WEEK.map(i=>{const id=sched()[i];return `<div class="sday ${id?"on":""}"><b>${DOWN[i]}</b><span>${SCARD[id].map(t=>`<i>${esc(t)}</i>`).join("")}</span><select data-sday="${i}" aria-label="${DOWL[i]} workout">${[...DAYS.map(d=>d.id),""].map(o=>`<option value="${o}" ${o===id?"selected":""}>${esc(SFULL[o])}</option>`).join("")}</select></div>`}).join("")}</div><p class="mut" style="font-size:12.5px;margin:8px 0 0">Tap a day to change its workout. If it’s already on another day, the two swap.${(m=>m.length?` <b style="color:var(--amb)">Not on a day: ${m.map(d=>esc(SFULL[d.id])).join(", ")}.</b> You can still open it in Train.`:"")(DAYS.filter(d=>dowOf(d.id)<0))}</p></div>`;
+  let h=(window.PLAN?PLAN.card():"")+(window.TRN?TRN.card():"")+`<div class="card"><h3 style="font-size:26px">12-week program</h3><p class="mut" style="margin:2px 0 8px;font-size:13.5px">${m.plan?`${esc(DAYS.map(d=>d.name).join(", "))}. Two 5-week blocks, each followed by a deload.${rotOf()?" The workouts rotate, so each week starts where the last one stopped. This is the current week.":""}`:"Upper A, Lower A, Upper B, Lower B, then an arms and weak points day. Two 5-week blocks, each followed by a deload. Arms get trained three times a week."}</p>
+  <div class="sched">${WEEK.map(i=>{const raw=schedRaw()[i],id=resolve(raw,curWeek());return `<div class="sday ${id?"on":""}"><b>${DOWN[i]}</b><span>${SCARD[id].map(t=>`<i>${esc(t)}</i>`).join("")}</span><select data-sday="${i}" aria-label="${DOWL[i]} workout">${[...(rotOf()?[...Array(rotOf().n)].map((_,i)=>"r"+i).concat(DAYS.slice(rotOf().len).map(d=>d.id)):DAYS.map(d=>d.id)),""].map(o=>`<option value="${o}" ${o===raw?"selected":""}>${esc(SFULL[resolve(o,curWeek())])}</option>`).join("")}</select></div>`}).join("")}</div><p class="mut" style="font-size:12.5px;margin:8px 0 0">Tap a day to change its workout. If it’s already on another day, the two swap.${(m=>m.length?` <b style="color:var(--amb)">Not on a day: ${m.map(d=>esc(SFULL[d.id])).join(", ")}.</b> You can still open it in Train.`:"")(daysOf(curWeek()).filter(d=>!sched().includes(d.id)))}</p></div>`;
   if(window.PLAN)h+=PLAN.library();
-  h+=`<h3 class="blockh">Week by week</h3><div class="card plan">${WEEKS.map(w=>`<div class="w ${w.dl?"dl":""}"><b>${w.n}</b><div><h4>${esc(w.title)}</h4><p style="color:var(--ink)">${esc(effort(w))}</p><p>${esc(w.note)}</p></div></div>`).join("")}</div>`;
+  h+=`<h3 class="blockh">Week by week</h3><div class="card plan">${WEEKS.map(w=>`<div class="w ${w.dl?"dl":""}"><b>${w.n}</b><div><h4>${esc(w.title)}</h4><p style="color:var(--ink)">${esc(effort(w))}</p><p>${esc(wkNote(w))}</p></div></div>`).join("")}</div>`;
   h+=`<h3 class="blockh">How to run it</h3><div class="card prose">
    <ul><li><b>RIR</b> means reps in reserve: 2 RIR is two clean reps left, 0 is none left. Every set shows its own target.</li>
    <li><b>Top + back-off:</b> on main lifts, one heavy set in the low range, then drop the load about 10–20% for the higher-rep set.</li>
    <li><b>Double progression:</b> progress each set on its own. Once you hit the top of its rep range at the planned RIR with clean form, add the smallest jump next normal session. "Use load" fills that in for you.</li>
    <li><b>Too heavy?</b> If you can't reach the minimum reps or form breaks down, reduce the load. Don't make up for it with momentum.</li>
-   <li><b>Failure</b> is optional, and only on the last isolation set in weeks 4–5 and 10–11. Main lifts always keep about 1 RIR or more.</li>
+   <li>${rirFloor()?`<b>No failure needed:</b> your plan keeps at least ${rirFloor()} clean rep${rirFloor()>1?"s":""} in reserve while you build technique.`:"<b>Failure</b> is optional, and only on the last isolation set in weeks 4–5 and 10–11. Main lifts always keep about 1 RIR or more."}</li>
    <li><b>Deloads (weeks 6 and 12):</b> one easy set per exercise, about 10% lighter, 4–5 RIR. No failure.</li>
    <li><b>Week 7:</b> back to full sets at 2–3 RIR. "Use load" suggests about 95% of your week 5 weights.</li>
    <li><b>Tempo:</b> lower for 2–3 seconds, lift smoothly, use a comfortable range.</li>
    <li><b>Rest:</b> the timer starts when you tick a set: 3 min on main lifts, 90 s to 2 min on isolations.</li>
    <li><b>Log your RIR</b> if you like: it’s optional on every set. When it’s there, load suggestions also check you hit the target effort, and hold back if fatigue is building.</li>
+   <li><b>Change sets & reps</b> for any exercise from Swap or Guide.</li>
    <li><b>Swap</b> any exercise for today only or for the rest of the program. Each variation keeps its own history.</li>
    <li><b>Lighter day:</b> short on time or sleep? One set per exercise still counts.</li>
    <li><b>Warm-ups</b> aren't logged. Open "Warm-up & plates" under any lift for ramp-up weights.</li>
@@ -1012,7 +1030,7 @@ function openSwap(exId){
    <div class="seg" role="group" aria-label="How long"><button data-act="scope" data-v="today" aria-pressed="${swapCtx.scope==="today"}">Today only</button><button data-act="scope" data-v="rest" aria-pressed="${swapCtx.scope==="rest"}">Week ${n} onwards</button></div>
    <div id="swopts"><div class="fsec">Program pick</div>${opt(ex.name)}${cur!==ex.name&&!list.includes(cur)?`<div class="fsec">Your exercise</div>${opt(cur)}`:""}<div class="fsec">Alternatives, best tier first</div>${list.map(opt).join("")}</div>
    <p class="mut" style="font-size:12.5px;margin:8px 0">${vid?`<b>S, A, B tier</b> = ranked by Jeff Nippard in his published videos (<a href="${YT+vid}" target="_blank" rel="noopener">watch</a>).`:"No published Jeff Nippard tier list was found for this muscle."}${anyEst?` <b>~ est.</b> = this app’s estimate from his criteria, not his ranking.`:""} Each exercise keeps its own history.</p>
-   <div class="fsec">Something else</div><div style="display:flex;gap:6px;margin:4px 0 0"><input id="swCustom" type="text" maxlength="60" placeholder="Your own exercise" aria-label="Your own exercise" style="flex:1;min-width:0;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px"><button class="btn acc" data-act="swapcustom">Use</button></div>`);
+   <button class="btn" style="width:100%;margin:4px 0 2px" data-act="sropen" data-ex="${exId}">Change sets & reps</button><div class="fsec">Something else</div><div style="display:flex;gap:6px;margin:4px 0 0"><input id="swCustom" type="text" maxlength="60" placeholder="Your own exercise" aria-label="Your own exercise" style="flex:1;min-width:0;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px"><button class="btn acc" data-act="swapcustom">Use</button></div>`);
 }
 function doSwap(name){
   name=(name||"").trim();if(!name||!swapCtx)return;
@@ -1035,7 +1053,21 @@ function doSwap(name){
   const sec=document.querySelector(`section.ex[data-ex="${exId}"]`);if(sec)sec.scrollIntoView({block:"center"});
   toast(scope==="today"?"Swapped to "+name+" for today":"Swapped to "+name+" from week "+n+" on");
 }
-function openGuide(exId){const ex=exById[exId],name=exName(ui.week,ui.day,ex);sheet(`<h3>${esc(name)}</h3><p class="mut" style="margin:0 0 10px">${esc(ex.tx)} · rest ${fmtT(ex.rest)}</p>${name===ex.name?`<p>${esc(ex.cue)}</p>`:window.PLAN&&PLAN.cue(name)||CAT[name]?`<p>${esc(window.PLAN&&PLAN.cue(name)||CAT[name].why)}</p>`:""}<p>${CAT[name]?tierTag(name)+` <span class="mut">${esc(CAT[name].eq)}</span>`:""}</p><p><b>Tempo:</b> 2–3 seconds down, smooth lift, comfortable full range.</p><p><b>This week:</b> ${plannedSets(ui.week,ex).map(p=>`${esc(p.lab)} ${p.lo}–${p.hi} at ${esc(p.rirT)}`).join(", ")}.</p>${name!==ex.name?`<p class="mut">The program’s original pick here is ${esc(ex.name)}.</p>`:""}<p style="margin-bottom:4px"><b>RIR = reps in reserve</b> (clean reps you had left)</p><table class="tbl"><tbody>${[["0","None left"],["1","One more"],["2","Two more"],["3","Three more"],["4","Four more"],["5+","Five or more"]].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join("")}</tbody></table><p class="mut" style="font-size:12.5px">“Aim” is the plan’s target. “My RIR” is what you actually had left. Half steps like 1.5 are fine, and blank just means not recorded.</p>`)}
+/* change the sets and reps of one exercise, from the open week on */
+let sre=null;
+function openSets(exId){const ex=exById[exId];sre={exId,sets:copy(ownSets(ui.week,exId)||(x=>x&&x.r&&exName(ui.week,ui.day,ex)!==ex.name?ex.sets.map((s,i)=>[s[0],...x.r[i?1:0]]):ex.sets)(CAT[exName(ui.week,ui.day,ex)]))};drawSets()}
+function readSets(){document.querySelectorAll("[data-sr]").forEach(i=>{sre.sets[+i.dataset.i][+i.dataset.sr]=i.value})}
+function drawSets(){const ex=exById[sre.exId],l=sre.sets;sheet(`<h3>Sets & reps</h3><p class="mut" style="margin:0 0 6px">${esc(exName(ui.week,ui.day,ex))}, from week ${ui.week} on. Deload weeks stay at one easy set.</p>${l.map((s,i)=>`<div class="srr"><b>${esc(s[0])}</b><input data-sr="1" data-i="${i}" inputmode="numeric" maxlength="2" value="${esc(s[1])}" aria-label="Set ${i+1} lowest reps"><span>to</span><input data-sr="2" data-i="${i}" inputmode="numeric" maxlength="2" value="${esc(s[2])}" aria-label="Set ${i+1} highest reps"><button class="btn sm ghost" data-act="srdel" data-i="${i}" ${l.length<2?"disabled":""} aria-label="Remove set ${i+1}">✕</button></div>`).join("")}
+  <button class="btn sm" data-act="sradd" ${l.length>5?"disabled":""}>+ Add a set</button><p class="mut" style="font-size:12.5px">Two or three hard sets are usually enough. Your logged sets never change.</p><button class="btn acc" style="width:100%;min-height:48px" data-act="srsave">Save</button>${(D("meta").sr||{})[sre.exId]?'<button class="btn ghost" style="width:100%;margin-top:6px" data-act="srreset">Back to the program’s sets</button>':""}`)}
+function actSets(act,a){const m=D("meta");
+  if(act==="sropen")return openSets(a.dataset.ex);if(!sre)return;readSets();
+  if(act==="sradd"){const l=sre.sets[sre.sets.length-1];sre.sets.push([l[0]==="Top"?"Back-off":l[0],l[1],l[2]]);return drawSets()}
+  if(act==="srdel"){sre.sets.splice(+a.dataset.i,1);return drawSets()}
+  pinAll();m.sr=m.sr||{};
+  if(act==="srreset")delete m.sr[sre.exId];
+  else{const l=sre.sets.map(s=>[s[0],Math.round(num(s[1])),Math.round(num(s[2]))]);if(l.some(s=>!(s[1]>=1&&s[2]<=99&&s[1]<=s[2]))){toast("Enter reps from low to high, like 8 to 12");return}m.sr[sre.exId]={from:ui.week,sets:l}}
+  touch("meta");closeSheet();const y=scrollY;render();scrollTo(0,y);toast(act==="srreset"?"Back to the program’s sets":"Sets and reps saved")}
+function openGuide(exId){const ex=exById[exId],name=exName(ui.week,ui.day,ex);sheet(`<h3>${esc(name)}</h3><p class="mut" style="margin:0 0 10px">${esc(ex.tx)} · rest ${fmtT(ex.rest)}</p>${name===ex.name?`<p>${esc(ex.cue)}</p>`:window.PLAN&&PLAN.cue(name)||CAT[name]?`<p>${esc(window.PLAN&&PLAN.cue(name)||CAT[name].why)}</p>`:""}<p>${CAT[name]?tierTag(name)+` <span class="mut">${esc(CAT[name].eq)}</span>`:""}</p><p><b>Tempo:</b> 2–3 seconds down, smooth lift, comfortable full range.</p><p><b>This week:</b> ${plannedSets(ui.week,ex).map(p=>`${esc(p.lab)} ${p.lo}–${p.hi} at ${esc(p.rirT)}`).join(", ")}.</p><button class="btn sm" data-act="sropen" data-ex="${exId}">Change sets & reps</button>${name!==ex.name?`<p class="mut">The program’s original pick here is ${esc(ex.name)}.</p>`:""}<p style="margin-bottom:4px"><b>RIR = reps in reserve</b> (clean reps you had left)</p><table class="tbl"><tbody>${[["0","None left"],["1","One more"],["2","Two more"],["3","Three more"],["4","Four more"],["5+","Five or more"]].map(([a,b])=>`<tr><td><b>${a}</b></td><td style="text-align:left">${b}</td></tr>`).join("")}</tbody></table><p class="mut" style="font-size:12.5px">“Aim” is the plan’s target. “My RIR” is what you actually had left. Half steps like 1.5 are fine, and blank just means not recorded.</p>`)}
 function summary(n,day,mark){
   const s=S(n,day),d=DAYS[DAY_IDX[day]];let sets=0,vol=0;const prs=[];
   d.ex.forEach(ex=>{const name=exName(n,day,ex),l=s.sets[ex.id]||[],b=bestBefore(name,n,day);let top=null;l.forEach(x=>{const w=num(x.w),r=num(x.r);if(x.d){sets++;if(w!=null&&r){vol+=w*r;const e=e1rm(w,r);if(!top||e>top.e)top={e,w,r}}}});if(top&&b>0&&top.e>b+0.01)prs.push({name,...top,gain:top.e-b})});
@@ -1132,8 +1164,8 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 document.addEventListener("click",e=>{
   const tab=e.target.closest("[data-tab]");if(tab){ui.tab=tab.dataset.tab;saveUI();render();scrollTo(0,0);return}
-  const wb=e.target.closest("[data-week]");if(wb){ui.week=+wb.dataset.week;if(!ui.day)ui.day=DAYS[0].id;saveUI();render();return}
-  const pw=e.target.closest("[data-pweek]");if(pw){ui.week=+pw.dataset.pweek;saveUI();const y=scrollY;render();scrollTo(0,y);return}
+  const wb=e.target.closest("[data-week]");if(wb){ui.week=+wb.dataset.week;fixDay();saveUI();render();return}
+  const pw=e.target.closest("[data-pweek]");if(pw){ui.week=+pw.dataset.pweek;fixDay();saveUI();const y=scrollY;render();scrollTo(0,y);return}
   const db_=e.target.closest("[data-day]");if(db_){ui.day=db_.dataset.day;saveUI();const y=scrollY;render();scrollTo(0,Math.min(y,$(".days").offsetTop-10));return}
   if(e.target===$("#sheet")){closeSheet();return}
   const a=e.target.closest("[data-act]");if(!a)return;const act=a.dataset.act;
@@ -1141,6 +1173,7 @@ document.addEventListener("click",e=>{
   if(act==="tick"){stats.clk++;if(a===lastTickBtn&&Date.now()-lastTickUp<900)return;return doTick(a)}
   if(act==="useload"){const c=rowCtx(a),name=exName(c.n,c.day,c.ex),sg=suggest(c.n,c.day,c.ex,name,c.plan);if(!sg)return;let k=0;c.plan.forEach((_,i)=>{const sw=sg.per[i];if(sw&&!c.log[i].d){c.log[i].w=fmtKg(sw.w);const inp=c.sec.querySelector(`.srow[data-i="${i}"] [data-k="w"]`);if(inp)inp.value=c.log[i].w;k++}});if(k){touch("w"+c.n);refreshTools(c);toast("Suggested loads filled in")}return}
   if(act==="swap")return openSwap(a.closest("section.ex").dataset.ex);
+  if(/^sr/.test(act))return actSets(act,a);
   if(act==="guide")return openGuide(a.closest("section.ex").dataset.ex);
   if(act==="scope"){swapCtx.scope=a.dataset.v;a.parentNode.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===a));return}
   if(act==="pick")return doSwap(a.dataset.v);
@@ -1181,7 +1214,7 @@ document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="exSel"){ui.exSel=t.value;saveUI();const y=scrollY;render();scrollTo(0,y)}
   else if(t.id==="target"){const v=num(t.value);D("meta").target=v!=null&&v>20&&v<400?r1(v):null;touch("meta");render()}
-  else if(t.id==="start"&&t.value){D("meta").start=t.value;touch("meta");ui.week=curWeek();saveUI();toast("Program dates updated")}
+  else if(t.id==="start"&&t.value){D("meta").start=t.value;touch("meta");ui.week=curWeek();fixDay();saveUI();toast("Program dates updated")}
   else if(t.id==="barW"){D("meta").bar=+t.value;touch("meta")}
   else if(t.id==="bwDate"){const B=D("body").e,v=B[t.value];const i=$("#bwIn");i.value=v!=null?fmtKg(v):"";$('[data-act="bwsave"]').textContent=v!=null?"Update":"Save"}
   else if((t.id==="restore"||t.id==="nrestore")&&t.files&&t.files[0]){const f=t.files[0];f.text().then(txt=>{let j;try{j=JSON.parse(txt)}catch(_){toast("That file isn't a backup");return}if(!j||j.app!=="h8"||!j.docs){toast("That file isn't a backup from this app");return}
@@ -1206,7 +1239,9 @@ async function exportFile(kind){
   try{const blob=new Blob([data],{type:kind==="csv"?"text/csv":"application/json"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
     if(kind==="backup"){try{localStorage.setItem("h8-lastbackup",String(Date.now()))}catch(e){}}toast("Saved "+filename+" to Downloads")}catch(err){toast("Download didn't go through")}
 }
-function pickNext(){const n=ui.week;const nx=DAYS.find(d=>!sessDone(n,d.id));if(nx){ui.day=nx.id}else if(n<NW){ui.week=n+1;ui.day=DAYS[0].id}saveUI()}
+// a rotating plan has different workouts each week, so the open one may not exist in the week just picked
+function fixDay(){const l=dayList();if(!l.some(d=>d.id===ui.day))ui.day=(l.find(d=>!sessDone(ui.week,d.id))||l[0]).id}
+function pickNext(){const n=ui.week;const nx=dayList().find(d=>!sessDone(n,d.id));if(nx){ui.day=nx.id}else if(n<NW){ui.week=n+1;ui.day="";fixDay()}saveUI()}
 
 /* ================= FOOD ================= */
 // Built-in foods, per 100 g (or 100 ml): name, kcal, protein, carbs, fat, servings [label, grams]. Values are typical averages.
@@ -1614,8 +1649,8 @@ if(ui.lastOpen!==today()){ui.week=0;ui.day="";ui.fdate="";}
 ui.lastOpen=today();
 function pickOpen(){
 if(!ui.week)ui.week=curWeek();
-if(!ui.day){const td=DAYS.find(d=>dowOf(d.id)===new Date().getDay());if(td&&!sessDone(ui.week,td.id))ui.day=td.id}
-if(!ui.day||!DAY_IDX.hasOwnProperty(ui.day)){const nx=dayList().find(d=>!sessDone(ui.week,d.id));ui.day=nx?nx.id:DAYS[0].id}
+if(!ui.day){const td=dayList().find(d=>dowOf(d.id)===new Date().getDay());if(td&&!sessDone(ui.week,td.id))ui.day=td.id}
+if(!ui.day||!daysOf(ui.week).some(d=>d.id===ui.day)){const nx=dayList().find(d=>!sessDone(ui.week,d.id));ui.day=nx?nx.id:DAYS[0].id}
 }
 pickOpen();
 if(!["train","food","prog","body","plan"].includes(ui.tab))ui.tab="train";
@@ -1628,7 +1663,7 @@ if("serviceWorker" in navigator&&window.isSecureContext&&!(window.Capacitor&&win
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if(window.visualViewport){const v=window.visualViewport,fit=()=>{document.documentElement.style.setProperty("--vvh",Math.round(v.height)+"px");const a=document.activeElement;if(innerHeight-v.height>120&&busy()&&a.closest("#sheet"))a.scrollIntoView({block:"nearest"})};v.addEventListener("resize",fit);fit()}
 // helpers shared with cookbook.js, plan.js, trainer.js and photos.js
-window.H12={ui,$,esc,num,today,parseD,busy,saveUI,r1,fmonth,MEALS,DAYS,WEEKS,SFULL,DOWL,DOWN,addDays,fmtD,fmtKg,fmtT,CAT,CLASSIC,MUSCLES,catOf,sortAlts,tierTag,rng,rirTxt,e1rm,runs,dowOf,wList,wL,logged,audio:()=>ac,timerOn:()=>!!timer};
+window.H12={daysOf,rirFloor,floorT,ui,$,esc,num,today,parseD,busy,saveUI,r1,fmonth,MEALS,DAYS,WEEKS,SFULL,DOWL,DOWN,addDays,fmtD,fmtKg,fmtT,CAT,CLASSIC,MUSCLES,catOf,sortAlts,tierTag,rng,rirTxt,e1rm,runs,dowOf,wList,wL,logged,audio:()=>ac,timerOn:()=>!!timer};
 let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth===lastW)return;lastW=innerWidth;if((ui.tab==="prog"||ui.tab==="body")&&!busy())render()});
 }
 </script>
