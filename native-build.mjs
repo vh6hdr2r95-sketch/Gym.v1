@@ -16,7 +16,7 @@ function put(file, find, make, done) { // edits a generated file once, and stops
 }
 
 /* 1. website -> www */
-const WEB = ["index.html", "manifest.webmanifest", "zxing.min.js", "energy.js", "native-health.js", "cloud.js", "health.js", "recovery.js", "meal-planner.js", "cuisines.js", "cookbook.js", "recipes.json", "ingredients.json", "creators.json", "sources.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
+const WEB = ["index.html", "manifest.webmanifest", "zxing.min.js", "energy.js", "native-health.js", "cloud.js", "health.js", "recovery.js", "plan.js", "photos.js", "trainer.js", "meal-planner.js", "cuisines.js", "cookbook.js", "recipes.json", "ingredients.json", "creators.json", "sources.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 fs.rmSync("www", { recursive: true, force: true }); fs.mkdirSync("www");
 WEB.forEach(f => fs.copyFileSync(f, "www/" + f));
 let repo = process.env.GITHUB_REPOSITORY || "";
@@ -117,7 +117,7 @@ if (os === "ios") {
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Hypertrophy 12 only reads Apple Health. It never adds or changes anything.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Scans food barcodes for your food diary.</string>
+	<string>Scans food barcodes for your food diary, and takes progress photos that stay on this iPhone.</string>
 	<key>LSRequiresIPhoneOS</key>`, "NSHealthShareUsageDescription");
   write(A + "App.entitlements", `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

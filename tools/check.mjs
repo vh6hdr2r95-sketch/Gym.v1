@@ -22,7 +22,7 @@ for (const m of html.matchAll(/<script[^>]+src="(?!https?:)(?:\.\/)?([^"?]+)/g))
 
 // where people's data lives on their phones: renaming a key would hide their history
 const code = files.filter(f => /^[^/]+\.(js|html)$/.test(f) && f !== "zxing.min.js").map(read).join("\n");
-for (const k of ["h8-v1", "h8-ui", "h8-timer", "h12-health", "h12-health-pending", "h12-cloud", "h8-lastbackup"]) if (!code.includes(`"${k}"`)) bad.push(`storage key ${k} has gone`);
+for (const k of ["h8-v1", "h8-ui", "h8-timer", "h12-health", "h12-health-pending", "h12-cloud", "h8-lastbackup", "h12-photos"]) if (!code.includes(`"${k}"`)) bad.push(`storage key ${k} has gone`);
 
 const SECRET = /github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|(?<![A-Za-z0-9])sk-(?:ant-|proj-)?[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY/;
 for (const f of files.filter(f => !/\.(png|jpg|ico)$/.test(f))) if (SECRET.test(read(f))) bad.push(`${f} looks like it contains a secret key`);
