@@ -254,7 +254,7 @@ if(typeof window!=="undefined"&&window.H12)(function(){
 "use strict";
 const H=window.HealthData,{ui,$,esc,num,today,parseD,busy,saveUI,DAYS,WEEKS,SFULL,DOWL}=window.H12,{METRICS,shift,slept}=H;
 const LS="h12-health",PEND="h12-health-pending",SC="H12 Health",HDAYS=400;
-const SHARED="H12 Health Sync Access",INSTALL="https://www.icloud.com/shortcuts/5f58c3244b204a5f884fb3dbd5020dbd"; // the ready-made shortcut. Its name here must match exactly
+const SHARED="H12 Health Sync Access",INSTALL="https://www.icloud.com/shortcuts/f54f799dc4634dff8544e8d8d308cad5"; // the ready-made shortcut. Its name here must match exactly
 const EXTRA=["ex","rr","ox","vo","bf","wo"]; // nothing in this app uses these, so they are never imported or offered
 const CFG0={goalT:10000,goalR:10000,sleep:480,wakeT:"",wakeR:"",wind:15,extra:15,bak:false,hide:[...EXTRA],prio:[]};
 const blank=()=>({v:1,on:false,last:0,via:"",cfg:{...CFG0},days:{},seg:{},wo:[],src:{}});
