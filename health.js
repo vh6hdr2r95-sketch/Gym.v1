@@ -254,16 +254,17 @@ if(typeof window!=="undefined"&&window.H12)(function(){
 "use strict";
 const H=window.HealthData,{ui,$,esc,num,today,parseD,busy,saveUI,DAYS,WEEKS,SFULL,DOWL}=window.H12,{METRICS,shift,slept}=H;
 const LS="h12-health",PEND="h12-health-pending",SC="H12 Health",HDAYS=400;
-const SHARED="H12 Health Sync Access",INSTALL="https://www.icloud.com/shortcuts/5f58c3244b204a5f884fb3dbd5020dbd"; // the ready-made shortcut. Its name here must match exactly
+const SHARED="H12 Health Sync Access",INSTALL="https://www.icloud.com/shortcuts/f54f799dc4634dff8544e8d8d308cad5"; // the ready-made shortcut. Its name here must match exactly
 const EXTRA=["ex","rr","ox","vo","bf","wo"]; // nothing in this app uses these, so they are never imported or offered
-const CFG0={goalT:10000,goalR:10000,sleep:480,wakeT:"",wakeR:"",wind:15,extra:15,bak:false,hide:[...EXTRA],prio:[]};
+const HAND=["kg"],SKIP=[...EXTRA,...HAND]; // body weight is typed in by hand. Weights already imported are kept
+const CFG0={goalT:10000,goalR:10000,sleep:480,wakeT:"",wakeR:"",wind:15,extra:15,bak:false,hide:[...SKIP],prio:[]};
 const blank=()=>({v:1,on:false,last:0,via:"",cfg:{...CFG0},days:{},seg:{},wo:[],src:{}});
 let st=blank();
 const load=()=>{try{const x=JSON.parse(localStorage.getItem(LS)||"null");if(x&&x.v===1)st={...blank(),...x,cfg:{...CFG0,...x.cfg}}}catch(e){}};load();
 function trim(){if(st.trim)return;st.trim=1;cfg().hide=[...new Set([...(cfg().hide||[]),...EXTRA])];for(const d in st.days){const o=st.days[d];EXTRA.forEach(k=>{delete o[k];if(o.q)delete o.q[k];if(o.o)delete o.o[k]})}st.wo=[];for(const s in st.src)st.src[s].m=st.src[s].m.filter(k=>!EXTRA.includes(k)&&k!=="hr");if(Object.keys(st.days).length)save()}
 function save(){try{localStorage.setItem(LS,JSON.stringify(st));return true}catch(e){toast("Your phone's storage for this app is full");return false}}
 const cfg=()=>st.cfg;
-function upg(){const was=JSON.stringify(st);cfg().hide=[...new Set([...(cfg().hide||[]),...EXTRA])];
+function upg(){const was=JSON.stringify(st);cfg().hide=[...new Set([...(cfg().hide||[]),...SKIP])];
   // people who already sync keep using the shortcut they built
   if(![SC,SHARED].includes(cfg().sc))cfg().sc=st.via==="shortcut"||(window.H12Cloud&&H12Cloud.on())?SC:SHARED;
   if(cfg().sc===SC)cfg().own=true;
@@ -430,6 +431,10 @@ function stepsView(){
 
 /* ---------- health ---------- */
 const latest=k=>{const d=Object.keys(st.days).filter(x=>st.days[x][k]!=null).sort().pop();return d?{d,v:st.days[d][k],q:st.days[d].q&&st.days[d].q[k]}:null};
+// readings too old to describe you now. Weight changes slowly, so it gets longer
+const stale=(k,d)=>d<shift(today(),k==="kg"||k==="bf"?-14:-3),oldTag='<em class="hold">Out of date</em>';
+// a past day's resting energy far below normal means the watch was worn for only part of it
+const partDay=l=>{const b=window.HR&&Energy.bmr(HR._.profile(l.d));return !!b&&l.d<today()&&l.v<.8*b};
 const val=(k,v)=>METRICS[k].d?v.toFixed(METRICS[k].d===2?1:METRICS[k].d):n0(v);
 function sessionTimes(){const o=[];for(let n=1;n<=WEEKS.length;n++)DAYS.forEach(d=>{const s=W(n).s[d.id];if(s&&s.start&&s.fin&&s.fin-s.start<216e5)o.push({s:s.start,e:s.fin,t:`${d.name}, week ${n}`})});return o}
 const linked=(w,ss)=>ss.find(x=>Math.min(x.e,w.e)-Math.max(x.s,w.s)>.4*Math.min(x.e-x.s||6e4,w.e-w.s));
@@ -452,7 +457,7 @@ function connCard(){
 function healthView(){
   let h=connCard();const ks=Object.keys(METRICS).filter(k=>latest(k)&&!cfg().hide.includes(k));
   if(ks.length){const sel=ks.includes(ui.hsel)?ui.hsel:"";
-    h+=`<div class="hmet">${ks.map(k=>{const l=latest(k);return `<button class="tile" data-hl="met" data-k="${k}" aria-pressed="${k===sel}"><span>${METRICS[k].n}</span><b>${val(k,l.v)}<small> ${METRICS[k].u}</small></b><span>${l.d===today()?"Today":dn(l.d)}</span></button>`}).join("")}</div>`;
+    h+=`<div class="hmet">${ks.map(k=>{const l=latest(k);return `<button class="tile" data-hl="met" data-k="${k}" aria-pressed="${k===sel}"><span>${METRICS[k].n}</span><b>${val(k,l.v)}<small> ${METRICS[k].u}</small></b><span>${l.d===today()?"Today":dn(l.d)}${k==="be"&&partDay(l)?" · part day":""}${stale(k,l.d)?" "+oldTag:""}</span></button>`}).join("")}</div>`;
     if(sel){const l=H.lastDays(st.days,today(),30,x=>x[sel]),v=l.filter(x=>x.v!=null),M=METRICS[sel],a=H.mean(v.map(x=>x.v));
       h+=`<section class="card hgap" id="hdet"><div class="cth"><h3>${M.n}</h3><span class="mut">Last 30 days</span></div>${v.length?(M.k==="sum"?bars(l.map(o=>({...o,hit:true})),{max:Math.max(...v.map(x=>x.v))*1.08,unit:M.n,lab:o=>String(+o.d.slice(8)),tip:o=>o.v==null?dn(o.d)+": no data":`${dn(o.d)}: ${val(sel,o.v)} ${M.u}`}):trend(l,sel))+`<p class="htip" aria-live="polite">Average ${val(sel,a)} ${M.u} over ${v.length} day${v.length>1?"s":""}. Tap the chart for a day.</p>`+table(["Day",M.u||"Count"],v.slice().reverse().map(o=>[dn(o.d),val(sel,o.v)])):`<p class="mut">Nothing in the last 30 days.</p>`}${srcTxt(latest(sel).q)}${sel==="ae"||sel==="be"?`<p class="mut hsrc">Used in your energy estimate. It never changes your calorie target by itself.</p>`:""}</section>`}
     const fw=freeWeights();if(fw.length)h+=`<section class="card hgap"><h3>Weigh-ins</h3><p class="mut" style="margin:4px 0 10px">${fw.length} weigh-in${fw.length>1?"s":""} from Apple Health ${fw.length>1?"are":"is"} on days you haven’t logged in Body.</p>${B("bw","Add to Body tab","sm")}</section>`}
@@ -461,8 +466,8 @@ function healthView(){
   const src=Object.keys(st.src).sort((a,b)=>order(a)-order(b));
   if(src.length)h+=`<section class="card hgap"><h3>Data sources</h3><p class="mut" style="margin:2px 0 4px;font-size:13px">${native?"Apple Health merges readings from your devices, so nothing is counted twice. For sleep, the highest one with sleep stages is used.":"When two devices record the same minutes, only the higher one counts. Reordering applies from the next sync."}</p>${src.map((s,i)=>`<div class="hrow"><span><b>${i+1}. ${esc(s)}</b><small>${st.src[s].m.map(k=>k==="sleep"?"Sleep":k==="wo"?"Workouts":k==="hr"?"Heart rate":METRICS[k].n).join(", ")} · ${dn(H.ymd(new Date(st.src[s].last)))}</small></span>${i?B("up","↑","sm",`data-s="${esc(s)}" aria-label="Move ${esc(s)} up"`):""}</div>`).join("")}</section>`;
   const sw=(k,on,t,x)=>`<button class="hsw" data-hl="tog" data-k="${k}" role="switch" aria-checked="${on}"><span>${t}${x?`<small>${x}</small>`:""}</span><i></i></button>`;
-  h+=`<section class="card hgap"><h3>Settings</h3>${sw("bak",cfg().bak,"Include health data in backups","Off keeps it out of the backup file.")}
-  <details class="tools"><summary>What to import</summary>${[["sleep","Sleep"],...Object.keys(METRICS).filter(k=>!EXTRA.includes(k)).map(k=>[k,METRICS[k].n])].map(([k,n])=>sw("m:"+k,!cfg().hide.includes(k),n)).join("")}</details>
+  h+=`<section class="card hgap"><h3>Settings</h3>${sw("nowatch",!!cfg().nowatch,"I don’t use a watch or tracker","Uses your phone’s readings and estimates, and hides HRV.")}${sw("bak",cfg().bak,"Include health data in backups","Off keeps it out of the backup file.")}
+  <details class="tools"><summary>What to import</summary>${[["sleep","Sleep"],...Object.keys(METRICS).filter(k=>!SKIP.includes(k)).map(k=>[k,METRICS[k].n])].map(([k,n])=>sw("m:"+k,!cfg().hide.includes(k),n)).join("")}<p class="mut" style="font-size:12.5px">Body weight isn’t imported. Log it in the Body tab.</p></details>
   ${native?"":`<details class="tools"><summary>Apple Health permissions</summary><p style="font-size:13.5px">iOS controls these, not this app. On your iPhone open <b>Settings → Apps → Health → Data Access & Devices → Shortcuts</b> and switch readings on or off. This app only ever sees what your shortcut copies.</p></details>`}
   ${(native&&connected())||(!connected()&&Object.keys(st.src).length)?B("off","Disconnect Apple Health","sm ghost"):""}</section>`;
   return h}
@@ -475,7 +480,7 @@ const order=s=>{const i=cfg().prio.indexOf(s);return i<0?50+(st.src[s].k??2):i};
 
 /* ---------- setup guide ---------- */
 const BLOCKS=[["#steps","Steps","Steps"],["#sleep","Sleep","Sleep (Sleep Analysis)"],["#hrv","Heart rate variability","Heart Rate Variability"],["#resting hr","Resting heart rate","Resting Heart Rate"],["#distance","Distance","Walking + Running Distance, unit km"],["#active","Active energy","Active Energy, unit kcal"],["#resting energy","Resting energy","Resting Energy, unit kcal"],["#exercise","Exercise minutes","Exercise Minutes, unit min"],["#weight","Body weight","Weight, unit kg"],["#body fat","Body fat","Body Fat Percentage"],["#respiratory","Respiratory rate","Respiratory Rate"],["#oxygen","Blood oxygen","Blood Oxygen (Oxygen Saturation)"],["#vo2","VO₂ max","Cardio Fitness (VO₂ Max)"],["#workouts","Workouts","Workouts: use Type instead of Value"],["#heart rate","Workout heart rate","Heart Rate, last 1 day only (large)"]];
-const KEEP=["#steps","#sleep","#hrv","#resting hr","#distance","#active","#resting energy","#weight"]; // everything the Recovery screen uses
+const KEEP=["#steps","#sleep","#hrv","#resting hr","#distance","#active","#resting energy"]; // everything the Recovery screen uses
 const tpl=h=>h+"\n\n=\n\n=\n\n=\n";
 const v=t=>`<em class="hvar">${t}</em>`;
 const ICL=`<a class="btn acc cbig" style="display:grid;color:var(--accink)" href="${INSTALL}" target="_blank" rel="noopener" data-hl="install">Download Health Sync Shortcut</a>`;
@@ -502,6 +507,7 @@ ${iosWeb?`<div class="fsec">Run it from here</div>${B("runsc","Run shortcut now"
 <details class="tools"><summary>Shortcuts says it can’t find the shortcut</summary><p>Add it again below, or rename yours to match the name above. If Shortcuts added a number to the end of the name, remove it.</p></details>
 <details class="tools"><summary>The shortcut ran, but nothing arrived</summary><p>Open it in Shortcuts and run it there. <b>401</b> means the key is wrong or expired. <b>404</b> means the storage name is wrong, or the key doesn’t include it. <b>422</b> means the date in the file name needs the format <b>yyyy-MM-dd-HHmmss</b>.</p></details>
 <details class="tools"><summary>Some readings are missing</summary><p>In the iPhone <b>Settings</b> app open <b>Apps → Health → Data Access & Devices → Shortcuts</b> and turn them on. Sleep, HRV and resting heart rate also need an Apple Watch worn that day. The shortcut must include the reading too.</p></details>
+<details class="tools"><summary>I don’t have a watch</summary><p>Your iPhone records steps and distance by itself. For active energy, open Apple’s <b>Fitness</b> app and set a Move goal. AirPods Pro 3 can add heart rate during workouts.</p><p>Type in your resting heart rate and weight with <b>Enter by hand</b>. Then turn on <b>I don’t use a watch or tracker</b> in Progress → Health → Settings.</p></details>
 ${ICL.replace("Download Health","Reinstall Health")}${B("guide","Show all setup steps","cbig")}${B("off","Disconnect Apple Health","cbig ghost")}`)}
 function guide(){sheet(`<h3>Connect Apple Health</h3><p class="mut" style="margin:0 0 6px">You build one shortcut, once. Start with Steps, test it, then add the rest. Wording can differ slightly between iOS versions.</p>
 <div class="fsec">1. Allow it</div><p>Open <b>Settings → Apps → Shortcuts → Advanced</b> and turn on <b>Allow Sharing Large Amounts of Data</b>.</p>
@@ -637,7 +643,7 @@ document.addEventListener("change",e=>{const t=e.target;if(t.id==="hfile"&&t.fil
 // before a goal changes, write the old goal onto past days that don't have one yet
 document.addEventListener("focusin",e=>{const k=e.target.dataset&&e.target.dataset.hs;if(k==="goalT"||k==="goalR"){const t=today();for(const d in st.days)if(d<t&&st.days[d].st!=null&&!st.days[d].g)st.days[d].g=isTrain(d)?cfg().goalT:cfg().goalR;save()}});
 
-const css=document.createElement("style");css.textContent=`.hgap{margin-bottom:12px}.seg.hv5 button{padding:9px 1px;font-size:clamp(11px,3.3vw,13.5px)}.hfelt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.hfelt button{background:var(--p2);border:1px solid var(--line);border-radius:10px;min-height:50px;padding:5px 1px;font-size:clamp(9.5px,2.75vw,12px);color:var(--mut)}.hfelt b{display:block;color:var(--ink);font-size:16px}.hfelt button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);color:var(--ink)}.card.hgap>h3,.card.hgap .cth h3{font-size:22px}.cth{gap:8px;margin-bottom:4px}
+const css=document.createElement("style");css.textContent=`.hgap{margin-bottom:12px}.tile em.hold,em.hold{font-style:normal;font-size:12px;font-weight:600;color:var(--amb);white-space:nowrap}.seg.hv5 button{padding:9px 1px;font-size:clamp(11px,3.3vw,13.5px)}.hfelt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.hfelt button{background:var(--p2);border:1px solid var(--line);border-radius:10px;min-height:50px;padding:5px 1px;font-size:clamp(9.5px,2.75vw,12px);color:var(--mut)}.hfelt b{display:block;color:var(--ink);font-size:16px}.hfelt button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);color:var(--ink)}.card.hgap>h3,.card.hgap .cth h3{font-size:22px}.cth{gap:8px;margin-bottom:4px}
 .hring{position:relative;flex:none;margin:0 auto}.hring svg{width:100%;height:100%;display:block}.hring>div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.05}.hring b{font:800 34px "Barlow Condensed",sans-serif}.hring span{font-size:12px;color:var(--mut)}
 .hsteps{display:flex;gap:16px;align-items:center;margin:8px 0}.hsteps .hring{margin:0}.hfacts{flex:1;display:grid;gap:10px}.hfacts b{display:block;font:800 24px "Barlow Condensed",sans-serif;line-height:1.05}.hfacts span{font-size:12.5px;color:var(--mut)}
 .hbigrow{display:flex;align-items:center;gap:14px;margin:6px 0 10px;font-size:13px}.hbigrow .big{flex:none}.hbigrow small{font-size:20px;color:var(--mut)}
@@ -656,7 +662,7 @@ const css=document.createElement("style");css.textContent=`.hgap{margin-bottom:1
 window.HL={tabs:()=>seg("view",ui.pview||"recov",VIEWS),view:()=>hx(({recov:()=>window.HR?HR.view():"",sleep:sleepView,steps:stepsView,health:healthView})[ui.pview||"recov"]?.()||""),
   backup:()=>cfg().bak&&Object.keys(st.days).length?{health:st}:{},restore:x=>{if(x&&x.v===1&&x.days){st={...blank(),...x,cfg:{...CFG0,...x.cfg}};trim();upg();if(native){if(st.via!=="native")st.on=false;st.full=false}save()}},
   // called by the iPhone app when Apple Health gets new readings while the app is open
-  changed:()=>nsync(),native,share:(name,text)=>call("share",{name,text},600000),restored:()=>{if(native&&hello()&&!connected())helloSheet()},_:{get st(){return st},cloud,save,cfg,connected,native,andWeb,droid,HN,hrvKind:CAP?CAP.hrv:"SDNN",readyCard,goalOf,statHTML,syncBtn,connBtn,syncing:()=>syncing,err:()=>nerr&&hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Health Data to try again."),latest,sessionTimes,keepScroll,ring,table,B,SG,hm,hs,clock,dn,wd,ago,n0,field,hx,sheet,ready,nextWorkout,importText,fatigue}};
+  changed:()=>nsync(),native,share:(name,text)=>call("share",{name,text},600000),restored:()=>{if(native&&hello()&&!connected())helloSheet()},_:{get st(){return st},cloud,save,cfg,connected,native,andWeb,droid,HN,hrvKind:CAP?CAP.hrv:"SDNN",readyCard,goalOf,stale,oldTag,statHTML,syncBtn,connBtn,syncing:()=>syncing,err:()=>nerr&&hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Health Data to try again."),latest,sessionTimes,keepScroll,ring,table,B,SG,hm,hs,clock,dn,wd,ago,n0,field,hx,sheet,ready,nextWorkout,importText,fatigue}};
 if(ui.tab==="prog")render();
 // opened again by the shortcut's last step
 if(native)nstart();else if(pend()){left=true;back()}else setTimeout(autoSync,1200);
