@@ -23,7 +23,7 @@ Recipes stay credited and linked to their creators. Only facts are stored (name,
 
 ## Apple Health
 - `health.js` reads the text from an iPhone Shortcut, or Apple's own Health export file, in Progress > Sleep / Steps / Health.
-- The app never opens Shortcuts by itself. A back tap or automation uploads readings, and the app collects them when it opens and about once a minute on Progress. Sync Health Data runs the shortcut on a tap.
+- The app never opens Shortcuts by itself. A back tap or automation uploads readings, and the app collects them when it opens and about every 20 seconds on Progress. Sync Health Data collects straight away without opening Shortcuts. Troubleshoot > Run shortcut now opens Shortcuts. Without automatic sync, Sync Health Data still runs the shortcut, then asks you to paste.
 - Progress > Recovery > Connect Apple Health installs the ready-made shortcut, H12 Health Sync Access. Its link and name are at the top of Part 2 in `health.js`: change both if the shortcut is shared again.
 - Health data stays in the phone's browser storage. It is never sent to this repository. It leaves the phone only if you set up automatic sync, which uses your own private GitHub repository and clears it after each sync (`cloud.js`). It is left out of backups unless you switch that on.
 - **Never upload a backup file or a Health export here: this repository is public.**
