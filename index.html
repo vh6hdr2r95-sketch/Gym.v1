@@ -316,7 +316,7 @@ details.tools[open] summary::before{content:"▾ "}
 .wopen{display:block;width:100%;background:none;border:0;padding:0 0 10px;text-align:left}.wopen .tr,.wsum .tr{display:block;margin-top:7px}.tr>b{display:block}
 .wadd,.went{display:flex;gap:6px;align-items:center}
 .wadd input,.went input{flex:1;min-width:0;width:100%;height:44px;background:var(--p2);border:1px solid var(--line);border-radius:10px;text-align:center;font-size:16px;font-weight:600;color:var(--ink)}
-.wadd .btn{min-height:44px;flex:none}
+.wadd .btn{min-height:44px;flex:none}.wpm{margin-bottom:6px}.wpm .btn{flex:1}.wm{min-width:48px;font-size:18px}
 .wsum{margin:6px 0 4px}.wsum .big{font-size:38px}.wsum .big small{font-size:18px;color:var(--mut)}
 .wgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 8px}.wgrid .btn{padding:6px 0;min-height:52px;line-height:1.15;font-size:clamp(13px,3.9vw,15.5px)}.wgrid small{display:block;font-size:11px;font-weight:500;color:var(--mut)}
 .went{border-top:1px solid var(--line);padding:6px 0;font-size:14px}.went>span{flex:1}.went b{font-variant-numeric:tabular-nums}
@@ -1332,7 +1332,8 @@ const wField=(id,ph)=>`<input id="${id}" type="text" inputmode="numeric" autocom
 // the small card on Food and on Progress > Recovery
 function waterHTML(dt,wv,wg){const pct=Math.round(wv/wg*100);
   return `<section class="card fwater"><button class="wopen" data-fa="wopen" data-d="${dt}" aria-label="Open the water tracker"><span class="wtop"><span><b>Water</b> <span class="mut">${wL(wv)} / ${wL(wg)} L</span></span><span><b>${pct}%</b> <span class="mut">Details ›</span></span></span>${wBar(pct)}</button>
-   <div class="wadd"><button class="btn" data-fa="water" data-v="500" data-d="${dt}">+500 ml</button>${wField("wIn","ml")}<button class="btn acc" data-fa="wadd" data-d="${dt}">Add</button></div></section>`}
+   <div class="wadd wpm"><button class="btn" data-fa="water" data-v="-500" data-d="${dt}" aria-label="Subtract 500 ml">−500 ml</button><button class="btn" data-fa="water" data-v="500" data-d="${dt}" aria-label="Add 500 ml">+500 ml</button></div>
+   <div class="wadd">${wField("wIn","Custom ml")}<button class="btn wm" data-fa="wminus" data-d="${dt}" aria-label="Subtract this amount">−</button><button class="btn acc" data-fa="wadd" data-d="${dt}">Add</button></div></section>`}
 function openWater(dt){wDt=dt||today();wEdit=null;wSub=false;sheet(`<h3>Water</h3><div id="wbox"></div>`);wDraw()}
 function wDraw(){const el=$("#wbox");if(!el)return;const dt=wDt,day=peekDay(dt),list=wList(day),wv=day?day.w:0,wg=goals().w||3000,pct=Math.round(wv/wg*100),left=wg-wv,isT=dt===today();
   const hist=[];for(let i=1;i<=60&&hist.length<30;i++){const d=addDays(dt,-i),q=peekDay(d);if(q&&q.w>0)hist.push([d,q.w,q.wg||wg])}
