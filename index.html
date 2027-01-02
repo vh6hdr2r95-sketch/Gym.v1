@@ -606,7 +606,7 @@ function mondayOf(d){const x=new Date(d);const k=(x.getDay()+6)%7;x.setDate(x.ge
 
 /* ================= STATE & STORAGE ================= */
 const LS="h8-v1", LSUI="h8-ui", LST="h8-timer";
-const BASEKEYS=["meta","body","foods","old8","xnotes","cook",...WEEKS.map(w=>"w"+w.n)];
+const BASEKEYS=["meta","body","foods","old8","past","xnotes","cook",...WEEKS.map(w=>"w"+w.n)];
 function monthKeys(){const out=[],d=new Date(2026,11,1),end=new Date();end.setDate(1);let g=0;while(d<=end&&g++<36){out.push("f"+d.getFullYear()+"-"+pad(d.getMonth()+1));d.setMonth(d.getMonth()+1)}return out}
 let KEYS=[...BASEKEYS,...monthKeys()];
 let docs={};
@@ -680,6 +680,23 @@ function migrate(){
   if(used){docs.old8={t:0,start:m.start,swaps:m.swaps||{},w};touch("old8");m.start=mondayOf(new Date())}
   m.swaps={};m.prog="h12";touch("meta");ui.week=0;ui.day="";saveLocal();
 }
+// Start again at week 1 from today. The finished or part-done run is set aside under "past" (kept in backups, and for Undo).
+// Food, weigh-ins, targets, health readings, exercise notes, the weekly schedule and exercise swaps stay.
+const runs=()=>docs.past&&Array.isArray(docs.past.l)?docs.past.l:[];
+// reads an earlier program with the same functions as the current one. Nothing is changed or saved while it runs
+function inRun(r,f){const m=D("meta"),sw=m.swaps,keep=[];for(let k=1;k<=NW;k++){keep[k]=docs["w"+k];docs["w"+k]=r.w["w"+k]||{t:0,s:{}}}m.swaps=r.swaps||{};
+  try{return f()}finally{for(let k=1;k<=NW;k++){if(keep[k])docs["w"+k]=keep[k];else delete docs["w"+k]}m.swaps=sw}}
+const lastWk=r=>Math.max(0,...Object.keys(r.w).map(k=>+k.slice(1)));
+const logged=()=>{let c=0;for(let k=1;k<=NW;k++)Object.values(W(k).s).forEach(x=>{if(x&&(x.fin||x.note||Object.values(x.sets||{}).some(l=>Array.isArray(l)&&l.some(y=>y&&(y.d||y.w||y.r)))))c++});return c};
+const firstWeek=()=>{timer=null;saveTimer();tick();ui.week=curWeek();ui.day="";ui.tab="train";pickOpen();saveUI()};
+function resetProgram(){
+  pinAll();const m=D("meta"),w={};if(!Array.isArray(D("past").l))docs.past.l=[];for(let k=1;k<=NW;k++)if(Object.keys(W(k).s).length)w["w"+k]=W(k);
+  runs().push({start:m.start,end:today(),swaps:JSON.parse(JSON.stringify(m.swaps||{})),w});while(runs().length>6)runs().shift();touch("past");
+  for(let k=1;k<=NW;k++){docs["w"+k]={t:0,s:{}};touch("w"+k)}
+  Object.values(m.swaps||{}).forEach(x=>{x.from=1});m.start=today();touch("meta");firstWeek()}
+function undoReset(){
+  const r=runs().pop();if(!r)return;touch("past");for(let k=1;k<=NW;k++){docs["w"+k]=r.w["w"+k]||{t:0,s:{}};touch("w"+k)}
+  const m=D("meta");m.start=r.start;m.swaps=r.swaps||{};touch("meta");firstWeek()}
 function curWeek(){const m=D("meta");const d=Math.floor((parseD(today())-parseD(m.start||mondayOf(new Date())))/864e5);return Math.min(NW,Math.max(1,Math.floor(d/7)+1))}
 function exName(n,day,ex){const s=W(n).s[day];if(s&&s.swap&&s.swap[ex.id])return s.swap[ex.id];if(s&&s.nm&&s.nm[ex.id])return s.nm[ex.id];const p=D("meta").swaps[ex.id];if(p&&n>=p.from)return p.name;return ex.name}
 function plannedSets(n,ex){
@@ -703,15 +720,19 @@ const rirTxt=v=>{const x=num(v);return x==null?"":x>=5?"5+":String(x)};
 const setTxt=x=>fmtKg(num(x.w))+"×"+(x.r||"–")+(num(x.rir)!=null?" @"+rirTxt(x.rir):"");
 const rng=t=>{const m=String(t||"").match(/\d+/g);return m?[+m[0],+(m[1]||m[0])]:null};
 // earlier sessions of this exact exercise, newest first; the same slot is preferred over other days
+let PAST=false;
 function sessionsOf(n,day,ex,name){
   const all=[];
-  for(let k=n;k>=1;k--){if(WEEKS[k-1].dl)continue;for(const d of DAYS){if(order(k,d.id)>=order(n,day))continue;logsIn(k,d).forEach(({e,name:nm,l})=>{if(nm!==name)return;const dn=l.map((x,i)=>({...x,i,tr:rng(x.tg)||rng(plannedSets(k,e)[Math.min(i,e.sets.length-1)].rirT)})).filter(x=>x.d);if(dn.length)all.push({o:order(k,d.id),n:k,day:d.id,slot:e.id,l:dn,adj:!!adjOf(k,d.id)})})}}
+  for(let k=Math.min(n,NW);k>=1;k--){if(WEEKS[k-1].dl)continue;for(const d of DAYS){if(order(k,d.id)>=order(n,day))continue;logsIn(k,d).forEach(({e,name:nm,l})=>{if(nm!==name)return;const dn=l.map((x,i)=>({...x,i,tr:rng(x.tg)||rng(plannedSets(k,e)[Math.min(i,e.sets.length-1)].rirT)})).filter(x=>x.d);if(dn.length)all.push({o:order(k,d.id),n:k,day:d.id,slot:e.id,l:dn,adj:!!adjOf(k,d.id)})})}}
+  // earlier programs follow on behind, so the first weeks after a reset still show last time's weights
+  const now=!PAST&&runs();if(now&&now.length){PAST=true;try{now.slice().reverse().forEach((r,i)=>{const end=lastWk(r);inRun(r,()=>sessionsOf(NW+1,"ua",ex,name)).forEach(x=>all.push({...x,o:x.o-1e3*(i+1),n:x.n-end-NW*i,wk:x.n,past:1}))})}finally{PAST=false}}
+  if(PAST)return all;
   all.sort((a,b)=>b.o-a.o);const same=all.filter(x=>x.slot===ex.id&&x.day===day),l=same.length?same:all,full=l.filter(x=>!x.adj);return full.length?full:l; // eased workouts are not used to set later loads
 }
 // Repeated sessions finishing closer to failure than planned, or strength sliding while already at the planned effort.
 // Only judged on recorded RIR, and only inside the same block (a deload resets it).
 function fatigued(a,b){
-  if(!a||!b||WEEKS.some(w=>w.dl&&w.n>b.n&&w.n<a.n))return false;
+  if(!a||!b||a.past||b.past||WEEKS.some(w=>w.dl&&w.n>b.n&&w.n<a.n))return false;
   const short=p=>{const v=p.l.filter(x=>num(x.rir)!=null&&x.tr);return v.length?v.reduce((t,x)=>t+x.tr[0]-num(x.rir),0)/v.length:null};
   const best=p=>Math.max(0,...p.l.map(x=>num(x.w)!=null&&num(x.r)?e1rm(num(x.w),num(x.r)):0));
   const sa=short(a),sb=short(b);if(sa==null)return false;
@@ -721,12 +742,14 @@ function suggest(n,day,ex,name,plan){
   const wk=WEEKS[n-1],ses=sessionsOf(n,day,ex,name),p=ses[0];
   if(!p)return null;
   const inc=incOf(name,ex),tired=fatigued(p,ses[1]),lastI=ex.sets.length-1;
-  const match=i=>{for(const q of ses){const x=q.l.find(y=>y.i===i);if(x)return {...x,n:q.n}}const x=p.l[Math.min(i,p.l.length-1)];return {...x,n:p.n,fb:x.i<i}};
+  const match=i=>{for(const q of ses){const x=q.l.find(y=>y.i===i);if(x)return {...x,n:q.n,past:q.past}}const x=p.l[Math.min(i,p.l.length-1)];return {...x,n:p.n,past:p.past,fb:x.i<i}};
   // the deload set matches the last (lighter, higher-rep) set of a normal week
   const refs=plan.map((_,i)=>match(wk.dl?lastI:i));
   const per=plan.map((ps,i)=>{const s=refs[i],w=num(s.w),r=num(s.r),a=num(s.rir),t=s.tr;if(w==null)return null;
     if(wk.dl)return {w:roundTo(w*0.9,inc),why:"deload"};
     if(wk.reload)return s.n<n?{w:roundTo(w*(a!=null&&t&&a<t[0]?0.9:0.95),inc),why:"reload"}:{w,why:"same"};
+    // after a reset the plan is easier again: come back in lighter if last time was meant to be harder than today
+    const aim=s.past&&rng(ps.rirT);if(aim&&t&&t[0]<aim[0]&&!(a!=null&&a>=aim[0]))return {w:roundTo(w*(s.fb?0.8:0.95),inc),why:"reload"};
     if(s.fb)return {w:roundTo(w*0.85,inc),why:"same"}; // only a heavier set is on record: drop about 15% for the higher-rep set
     const top=r!=null&&r>=ps.hi;
     if(a==null)return top?tired?{w,why:"tired"}:{w:r1b(w+inc),why:"up"}:{w,why:"same"}; // no RIR: original double progression
@@ -749,7 +772,7 @@ function suggest(n,day,ex,name,plan){
   return {p,per,refs,msg,up:has("up")||has("upr")};
 }
 const r1b=x=>Math.max(0,Math.round(x*100)/100);
-function bestBefore(name,n,day){let b=0;for(let k=1;k<=NW;k++)for(const d of DAYS){if(order(k,d.id)>=order(n,day))continue;logsIn(k,d).forEach(({name:nm,l})=>{if(nm!==name)return;l.forEach(x=>{if(x.d){const w=num(x.w),r=num(x.r);if(w!=null&&r)b=Math.max(b,e1rm(w,r))}})})}return b}
+function bestBefore(name,n,day){let b=0;for(let k=1;k<=NW;k++)for(const d of DAYS){if(order(k,d.id)>=order(n,day))continue;logsIn(k,d).forEach(({name:nm,l})=>{if(nm!==name)return;l.forEach(x=>{if(x.d){const w=num(x.w),r=num(x.r);if(w!=null&&r)b=Math.max(b,e1rm(w,r))}})})}if(!PAST){PAST=true;try{runs().forEach(r=>{b=Math.max(b,inRun(r,()=>bestBefore(name,NW+1,"ua")))})}finally{PAST=false}}return b}
 function counts(n,day){let t=0,dn=0;DAYS[DAY_IDX[day]].ex.forEach(ex=>{const ps=setsFor(n,day,ex);t+=ps.length;const l=S(n,day).sets[ex.id]||[];for(let i=0;i<ps.length;i++)if(l[i]&&l[i].d)dn++});return {t,dn}}
 function sessDone(n,day){const s=W(n).s[day];if(!s)return false;if(s.fin)return true;const c=counts(n,day);return c.t>0&&c.dn===c.t}
 function weekDone(n){return DAYS.filter(d=>sessDone(n,d.id)).length}
@@ -793,7 +816,7 @@ function exHTML(n,day,ex){
   if(name!==ex.name)h+=`<span class="swapped">Swapped from ${esc(ex.name)}${s.swap[ex.id]?" · today only":""}</span>`;
   h+=`</div><div class="acts"><button class="btn sm" data-act="swap">Swap</button><button class="btn sm ghost" data-act="guide" aria-label="Guide for ${esc(name)}">Guide</button></div></div>`;
   if(sg){const p=sg.p,desc=p.l.map(setTxt).join(", "),anyR=p.l.some(x=>num(x.rir)!=null);
-    h+=`<div class="prev"><div>Last time · W${p.n}${p.day!==day?" "+esc(DAYS[DAY_IDX[p.day]].name):""}: <b>${esc(desc)}</b>${anyR?' <span class="mut">(@ = your RIR)</span>':""}<br><span class="${sg.up?"up":""}">${esc(sg.msg)}</span></div><button class="btn sm acc" data-act="useload">Use load</button></div>`;
+    h+=`<div class="prev"><div>Last time · W${p.past?p.wk+", before reset":p.n}${p.day!==day?" "+esc(DAYS[DAY_IDX[p.day]].name):""}: <b>${esc(desc)}</b>${anyR?' <span class="mut">(@ = your RIR)</span>':""}<br><span class="${sg.up?"up":""}">${esc(sg.msg)}</span></div><button class="btn sm acc" data-act="useload">Use load</button></div>`;
   } else h+=`<div class="prev"><div class="mut">First time on this lift: pick a load that leaves ${esc(WEEKS[n-1].rir)} clean reps in reserve.</div></div>`;
   h+=`<div class="grid gh"><span>SET</span><span>KG</span><span>REPS</span><span>MY RIR<i>optional</i></span><span>DONE</span></div>`;
   plan.forEach((ps,i)=>{const L=log[i],pv=sg&&sg.refs[i],sw=sg&&sg.per[i];
@@ -836,7 +859,9 @@ function toolsHTML(n,day,ex){
 }
 
 /* progress */
-function allNames(){const set=new Set();DAYS.forEach(d=>d.ex.forEach(e=>set.add(e.name)));for(let k=1;k<=NW;k++)DAYS.forEach(d=>logsIn(k,d).forEach(({name,l})=>{if(l.some(x=>x.d))set.add(name)}));return [...set]}
+function allNames(){const set=new Set();DAYS.forEach(d=>d.ex.forEach(e=>set.add(e.name)));for(let k=1;k<=NW;k++)DAYS.forEach(d=>logsIn(k,d).forEach(({name,l})=>{if(l.some(x=>x.d))set.add(name)}));if(!PAST){PAST=true;try{runs().forEach(r=>inRun(r,allNames).forEach(x=>set.add(x)))}finally{PAST=false}}return [...set]}
+// every program, oldest first. o keeps them in order, past marks the ones from before a reset
+function historyAll(name){const l=runs();return [...l.flatMap((r,i)=>inRun(r,()=>historyOf(name)).map(x=>({...x,o:x.n-100*(l.length-i),past:l.length-i}))),...historyOf(name).map(x=>({...x,o:x.n}))]}
 function historyOf(name){const rows=[];for(let k=1;k<=NW;k++){let best=null,vol=0,sets=0;DAYS.forEach(d=>logsIn(k,d).forEach(({name:nm,l})=>{if(nm!==name)return;l.forEach(x=>{const w=num(x.w),r=num(x.r);if(x.d&&w!=null&&r){sets++;vol+=w*r;const v=e1rm(w,r);if(!best||v>best.e)best={e:v,w,r,rir:x.rir}}})}));if(best)rows.push({n:k,...best,vol,sets,dl:!!WEEKS[k-1].dl})}return rows}
 function muscleSets(n){const done={},plan={};MUSCLES.forEach(m=>{done[m]=0;plan[m]=0});DAYS.forEach(d=>d.ex.forEach(e=>{const ps=setsFor(n,d.id,e),l=(W(n).s[d.id]&&W(n).s[d.id].sets[e.id])||[];ps.forEach((_,i)=>{plan[e.m]+=1;if(e.m2)plan[e.m2]+=.5;if(l[i]&&l[i].d){done[e.m]+=1;if(e.m2)done[e.m2]+=.5}})}));return {done,plan}}
 function lineChart(points,{h=170,yFmt=v=>Math.round(v),xLabels,avg,target}={}){
@@ -852,7 +877,7 @@ function lineChart(points,{h=170,yFmt=v=>Math.round(v),xLabels,avg,target}={}){
   else{g+=`<polyline fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" points="${points.map(p=>xs(p.x)+","+yv(p.y)).join(" ")}"/>`+points.map(p=>`<circle cx="${xs(p.x)}" cy="${yv(p.y)}" r="4.5" fill="${p.dl?"var(--amb)":"var(--acc)"}" stroke="var(--p1)" stroke-width="2"/>`).join("")}
   return g+"</svg>";
 }
-function prList(){const out=[];allNames().forEach(name=>{const h=historyOf(name);if(h.length<2)return;let best=h[0];h.forEach(r=>{if(r.e>best.e+0.01&&r!==h[0]){out.push({name,n:r.n,w:r.w,r:r.r,e:r.e,gain:r.e-best.e});best=r}else if(r.e>best.e)best=r})});return out.sort((a,b)=>b.n-a.n||b.gain-a.gain).slice(0,8)}
+function prList(){const out=[];allNames().forEach(name=>{const h=historyAll(name);if(h.length<2)return;let best=h[0];h.forEach(r=>{if(r.e>best.e+0.01&&r!==h[0]){out.push({name,n:r.n,o:r.o,past:r.past,w:r.w,r:r.r,e:r.e,gain:r.e-best.e});best=r}else if(r.e>best.e)best=r})});return out.sort((a,b)=>b.o-a.o||b.gain-a.gain).slice(0,8)}
 function renderProg(){
   if(window.HL){const v=HL.view();if(v){$main.innerHTML=HL.tabs()+v;return}}
   const tot=totalDone();let sets=0,vol=0;
@@ -862,14 +887,14 @@ function renderProg(){
   h+=`<div class="card"><h3 style="font-size:22px">Sessions across 12 weeks</h3><p class="mut" style="margin:2px 0 10px;font-size:13px">Each block is one workout. Weeks 6 and 12 are deloads.</p><div class="comp">${WEEKS.map(w=>`<div class="c ${w.dl?"dl":""}"><span>W${w.n}</span>${DAYS.map(d=>{const f=sessDone(w.n,d.id),c=counts(w.n,d.id);return `<i class="${f?"f":c.dn?"p":""}" title="${esc(d.name)}"></i>`}).join("")}</div>`).join("")}</div>
   <div class="barlab" style="margin-top:10px"><span><i style="display:inline-block;width:10px;height:10px;background:var(--acc);border-radius:2px"></i> finished &nbsp; <i style="display:inline-block;width:10px;height:10px;background:#5b7a33;border-radius:2px"></i> started</span><span>${tot} / ${TOT}</span></div></div>`;
   const names=allNames();if(!names.includes(ui.exSel))ui.exSel=names[0];
-  const hist=historyOf(ui.exSel);
+  const every=historyAll(ui.exSel),now=every.filter(r=>!r.past),hist=every.slice().sort((a,b)=>(a.past||0)-(b.past||0)||a.n-b.n),top=every.reduce((b,r)=>!b||r.e>b.e?r:b,null),chart=now.length?now:every.filter(r=>r.past===hist[0].past);
   h+=`<h3 class="blockh">Exercise history</h3><div class="card"><label class="field" style="margin-top:0"><span>Exercise</span><select id="exSel">${names.map(x=>`<option ${x===ui.exSel?"selected":""}>${esc(x)}</option>`).join("")}</select></label>`;
   if(!hist.length)h+=`<p class="mut">Log a set of ${esc(ui.exSel)} to start its history.</p>`;
-  else{h+=`<div class="mut" style="font-size:12.5px">Estimated 1-rep max (kg), best set each week</div>`+lineChart(hist.map(r=>({x:r.n,y:r.e,dl:r.dl})))+`<table class="tbl"><thead><tr><th>Week</th><th>Best set</th><th>Est. 1RM</th><th>Volume</th></tr></thead><tbody>${hist.map(r=>`<tr><td>W${r.n}${r.dl?" (deload)":""}</td><td>${fmtKg(r.w)} × ${r.r}${num(r.rir)!=null?` <span class="mut">@${rirTxt(r.rir)} RIR</span>`:""}</td><td>${r1(r.e)}</td><td>${Math.round(r.vol)}</td></tr>`).join("")}</tbody></table>`}
+  else{h+=`<div class="mut" style="font-size:12.5px">Estimated 1-rep max (kg), best set each week${now.length||!hist.length?"":". From before your reset"}</div>${runs().length?`<div style="margin:4px 0;font-size:13.5px">All-time best: <b>${fmtKg(top.w)} kg × ${top.r}</b> <span class="mut">W${top.n}${top.past?", before reset":""}</span></div>`:""}`+lineChart(chart.map(r=>({x:r.n,y:r.e,dl:r.dl})))+`<table class="tbl"><thead><tr><th>Week</th><th>Best set</th><th>Est. 1RM</th><th>Volume</th></tr></thead><tbody>${hist.map(r=>`<tr><td>W${r.n}${r.dl?" (deload)":""}${r.past?`<br><span class="mut" style="font-size:11.5px">before reset</span>`:""}</td><td>${fmtKg(r.w)} × ${r.r}${num(r.rir)!=null?` <span class="mut">@${rirTxt(r.rir)} RIR</span>`:""}</td><td>${r1(r.e)}</td><td>${Math.round(r.vol)}</td></tr>`).join("")}</tbody></table>`}
   h+=`</div>`;
   const ms=muscleSets(ui.week),mx=Math.max(...MUSCLES.map(m=>ms.plan[m]),1);
   h+=`<h3 class="blockh">Hard sets per muscle</h3>${weeksHTML(ui.week,"pweek")}<div class="card"><p class="mut" style="margin:0 0 6px;font-size:13px">Week ${ui.week}: sets done vs planned. Secondary muscles count as half a set.</p>${MUSCLES.filter(m=>ms.plan[m]>0).sort((a,b)=>ms.plan[b]-ms.plan[a]).map(m=>`<div class="mrow"><span>${esc(m[0].toUpperCase()+m.slice(1))}</span><div class="tr"><b style="width:${ms.done[m]/mx*100}%"></b><s style="left:${ms.plan[m]/mx*100}%"></s></div><span>${r1(ms.done[m])}/${r1(ms.plan[m])}</span></div>`).join("")}</div>`;
-  h+=`<h3 class="blockh">Personal bests</h3><div class="card">${prs.length?prs.map(p=>`<div class="pr"><span><b>${esc(p.name)}</b><br><span class="mut">W${p.n} · ${fmtKg(p.w)} kg × ${p.r}</span></span><span style="text-align:right"><b>${r1(p.e)}</b><br><span class="delta up">+${r1(p.gain)} est. 1RM</span></span></div>`).join(""):`<p class="mut" style="margin:0">Beat your best estimated 1-rep max on any lift and it shows here.</p>`}</div>`;
+  h+=`<h3 class="blockh">Personal bests</h3><div class="card">${prs.length?prs.map(p=>`<div class="pr"><span><b>${esc(p.name)}</b><br><span class="mut">W${p.n}${p.past?", before reset":""} · ${fmtKg(p.w)} kg × ${p.r}</span></span><span style="text-align:right"><b>${r1(p.e)}</b><br><span class="delta up">+${r1(p.gain)} est. 1RM</span></span></div>`).join(""):`<p class="mut" style="margin:0">Beat your best estimated 1-rep max on any lift and it shows here.</p>`}</div>`;
   h+=`<h3 class="blockh">Backup</h3><div class="card"><p class="mut" style="margin:0 0 10px;font-size:13.5px">${mode==="db"?"Your log syncs to your account, so it's there on any device.":"This app keeps your log on this phone, and it works with no internet. Download a backup every week or so: if you change or reset your phone, Restore brings everything back."}${(()=>{try{const b=+localStorage.getItem("h8-lastbackup");return b?" Last backup: "+new Date(b).toLocaleDateString(undefined,{day:"numeric",month:"short"})+".":""}catch(e){return ""}})()}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn acc" data-act="csv">Export CSV</button><button class="btn" data-act="backup">Download backup</button><label class="btn" style="display:inline-flex;align-items:center">Restore backup<input type="file" id="restore" accept="application/json,.json" hidden></label></div></div>`;
   $main.innerHTML=(window.HL?HL.tabs():"")+h;
 }
@@ -938,7 +963,8 @@ function renderPlan(){
    <p class="mut" style="font-size:12.5px">An original routine, not a reproduction of a paid program. Default weak points: delts and arms.</p></div>`;
   h+=`<h3 class="blockh">Settings</h3><div class="card"><label class="field" style="margin-top:0"><span>Week 1 started on</span><input type="date" id="start" value="${esc(m.start)}"></label>
    <label class="field"><span>Barbell weight for the plate calculator</span><select id="barW">${[20,15,10].map(b=>`<option value="${b}" ${+m.bar===b?"selected":""}>${b} kg</option>`).join("")}</select></label>
-   <button class="btn" data-act="resetswaps" ${Object.keys(m.swaps).length?"":"disabled"}>Undo all permanent swaps (${Object.keys(m.swaps).length})</button></div>`;
+   <button class="btn" data-act="resetswaps" ${Object.keys(m.swaps).length?"":"disabled"}>Undo all permanent swaps (${Object.keys(m.swaps).length})</button></div>
+  <h3 class="blockh">Start again</h3><div class="card"><p class="mut" style="margin:0 0 10px;font-size:13.5px">Goes back to week 1 with empty workouts. Week 1 starts on the day you reset, in Train and in Body.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="resetprog">Reset program to week 1</button>${runs().length?`<button class="btn ghost" data-act="undoprog">Undo last reset</button>`:""}</div></div>`;
   $main.innerHTML=h;
 }
 
@@ -1098,6 +1124,14 @@ document.addEventListener("click",e=>{
   if(act==="bwsave"){const v=num($("#bwIn").value),dt=$("#bwDate").value||today();if(v==null||v<20||v>400){toast("Enter your weight in kg");return}D("body").e[dt]=r1(v);touch("body");render();toast("Saved "+fmtKg(r1(v))+" kg for "+fmtD(dt));return}
   if(act==="bwdel"){delete D("body").e[a.dataset.d];touch("body");render();return}
   if(act==="resetswaps"){pinAll();D("meta").swaps={};touch("meta");render();toast("Original exercises restored");return}
+  if(act==="resetprog"){const c=logged();sheet(`<h3>Reset to week 1?</h3><p>Week 1 will start today, <b>${parseD(today()).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})}</b>.</p>
+    <div class="fsec">Starts fresh</div><p>${c?`${c} logged workout${c===1?"":"s"}, `:"Workouts, "}your training week, the 12-week progress count and Body’s weekly averages.</p>
+    <div class="fsec">Stays the same</div><p>Personal bests, last time’s weights, exercise history, every weigh-in, food, calorie target, health reading, exercise note, swap and training day.</p>
+    <p class="mut" style="font-size:13px">Your old workouts are set aside, not deleted. You can bring them back with Undo last reset in Program.</p>
+    <button class="btn acc" style="width:100%;min-height:48px" data-act="resetproggo">Reset to week 1</button><button class="btn" style="width:100%;min-height:48px;margin-top:8px" data-act="backup">Download a backup first</button>`);return}
+  if(act==="resetproggo"){resetProgram();closeSheet();render();scrollTo(0,0);toast("Week 1 starts today");return}
+  if(act==="undoprog"){const r=runs()[runs().length-1],c=logged();if(!r)return;sheet(`<h3>Undo the reset?</h3><p>This brings back the program that started on <b>${fmtD(r.start)}</b>, with its workouts and dates.</p>${c?`<p class="verdict">You’ve logged ${c} workout${c===1?"":"s"} since the reset. Undoing removes ${c===1?"it":"them"}.</p>`:""}<button class="btn acc" style="width:100%;min-height:48px" data-act="undoproggo">Bring it back</button>`);return}
+  if(act==="undoproggo"){undoReset();closeSheet();render();scrollTo(0,0);toast("Your earlier program is back");return}
   if(act==="csv"||act==="backup")return exportFile(act);
 });
 // blank stays blank (never 0); anything else snaps to a half step from 0 to 5, where 5 means "5 or more"
@@ -1122,7 +1156,7 @@ document.addEventListener("change",e=>{
     sheet(`<h3>Restore backup?</h3><p>This replaces everything logged in the app with the backup from ${esc(j.saved?new Date(j.saved).toLocaleString():"that file")}.</p><button class="btn acc" style="width:100%;min-height:48px" data-act="restorego">Replace with backup</button>`);restoreData=j.docs;restoreHealth=j.health}).catch(()=>toast("Couldn't read that file"))}
 });
 let restoreData=null,restoreHealth=null;
-document.addEventListener("click",e=>{const a=e.target.closest('[data-act="restorego"]');if(!a||!restoreData)return;for(let n=1;n<=NW;n++){docs["w"+n]={t:0,s:{}};touch("w"+n)}Object.keys(restoreData).forEach(k=>{if(/^(meta|body|foods|old8|xnotes|cook|w([1-9]|1[0-2])|f\d{4}-\d{2})$/.test(k)&&restoreData[k]&&typeof restoreData[k]==="object"){docs[k]=restoreData[k];if(!KEYS.includes(k))KEYS.push(k);touch(k)}});restoreData=null;if(restoreHealth&&window.HL)HL.restore(restoreHealth);restoreHealth=null;migrate();ensureStart();pickOpen();closeSheet();render();toast("Backup restored");if(window.HL&&HL.restored)HL.restored()});
+document.addEventListener("click",e=>{const a=e.target.closest('[data-act="restorego"]');if(!a||!restoreData)return;for(let n=1;n<=NW;n++){docs["w"+n]={t:0,s:{}};touch("w"+n)}if(runs().length){docs.past={t:0,l:[]};touch("past")}Object.keys(restoreData).forEach(k=>{if(/^(meta|body|foods|old8|past|xnotes|cook|w([1-9]|1[0-2])|f\d{4}-\d{2})$/.test(k)&&restoreData[k]&&typeof restoreData[k]==="object"){docs[k]=restoreData[k];if(!KEYS.includes(k))KEYS.push(k);touch(k)}});restoreData=null;if(restoreHealth&&window.HL)HL.restore(restoreHealth);restoreHealth=null;migrate();ensureStart();pickOpen();closeSheet();render();toast("Backup restored");if(window.HL&&HL.restored)HL.restored()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet").classList.contains("on"))closeSheet();if(e.key==="Enter"&&e.target.id==="swCustom"){e.preventDefault();$('[data-act="swapcustom"]').click()}if(e.key==="Enter"&&e.target.id==="bwIn"){e.preventDefault();$('[data-act="bwsave"]').click()}});
 
 async function exportFile(kind){
