@@ -2,9 +2,10 @@
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 const sh = c => execSync(c, { encoding: "utf8", maxBuffer: 1e8 }), wait = ms => new Promise(r => setTimeout(r, ms));
-const sock = sh("adb shell cat /proc/net/unix").match(/webview_devtools_remote_\d+/); if (!sock) throw new Error("The app's web view isn't running");
+const pid = sh("adb shell pidof app.hypertrophy12.gym || true").trim(), sock = pid && sh("adb shell cat /proc/net/unix").match(new RegExp("webview_devtools_remote_" + pid)); if (!sock) throw new Error("The app's web view isn't running");
 sh(`adb forward tcp:9333 localabstract:${sock[0]}`);
-const page = (await (await fetch("http://127.0.0.1:9333/json")).json()).find(t => t.type === "page");
+let page, seen; for (let i = 0; i < 20 && !page; i++) { seen = await (await fetch("http://127.0.0.1:9333/json")).json(); page = seen.find(t => t.webSocketDebuggerUrl && /^https?:\/\/localhost/.test(t.url)); if (!page) await wait(3000); }
+if (!page) { console.log(JSON.stringify(seen), sh("adb logcat -d | grep -E 'Capacitor|AndroidRuntime|chromium' | tail -40 || true")); throw new Error("The app's page didn't load"); }
 const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((y, n) => { ws.onopen = y; ws.onerror = n; });
 let id = 0; const wanted = {}; ws.onmessage = m => { const r = JSON.parse(m.data); if (wanted[r.id]) wanted[r.id](r); };
 const run = x => new Promise(y => { wanted[++id] = y; ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression: x, awaitPromise: true, returnByValue: true } })); }).then(r => { if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails)); return r.result.result.value; });
