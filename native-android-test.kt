@@ -61,6 +61,7 @@ class HealthSyncTest {
         // like a Garmin: heart rate but no resting heart rate
         var r = Totals.everything(context, 3)
         val d = day.toString()
+        println("H12 read: $r"); android.util.Log.i("H12TEST", "read $r raw steps " + hc.readRecords(androidx.health.connect.client.request.ReadRecordsRequest(StepsRecord::class, all)).records.size + " granted " + hc.permissionController.getGrantedPermissions())
         val q = r.getJSObject("q")!!
         fun v(o: JSObject, k: String) = o.getJSObject(k)!!.getDouble(d)
         assertEquals(7300.0, v(q, "st"), 0.5)
