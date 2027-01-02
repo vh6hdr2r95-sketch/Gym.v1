@@ -586,18 +586,28 @@ const DOWN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],DOWL=["Sunday","Monday","
 const SCHED0=["","ua","la","","ub","lb","ar"],WEEK=[1,2,3,4,5,6,0];
 const SCARD={"":["Rest"],ua:["Upper","A"],la:["Lower","A"],ub:["Upper","B"],lb:["Lower","B"],ar:["Arms","& WP"]},SFULL={"":"Rest",ua:"Upper A",la:"Lower A",ub:"Upper B",lb:"Lower B",ar:"Arms & Weak Points"};
 const ok7=x=>Array.isArray(x)&&x.length===7&&x.every(v=>SCARD.hasOwnProperty(v));
-function schedRaw(){const x=D("meta").sched;const p=D("meta").plan;return ok7(x)?x:p&&ok7(p.sched)?p.sched:SCHED0}
+// every second day among the days someone can train, worked out from the program's start date. A fortnight has up to 4 then 3 workouts.
+// flow: ids of Pilates or mobility days, which go on free days in between
+function altWeeks(avail,start,flow){const d0=parseD(start).getDay(),of=[];let last=-9;for(let k=0;k<14;k++)if(avail.includes((d0+k)%7)&&k-last>1){of.push(k);last=k}
+  if(of.length>1&&of[0]+14-last<2)of.pop();
+  const w=[0,1].map(i=>{const a=["","","","","","",""],l=of.filter(k=>(k>=7)===!!i);l.forEach((k,j)=>{a[(d0+k)%7]="r"+j});(flow||[]).forEach((id,f)=>{const free=[1,2,3,4,5,6,0].filter(d=>!a[d]&&avail.includes(d));if(free.length)a[free[f?free.length-1:Math.floor(free.length/2)]]=id});return [a,l.length]});
+  return {s:w[0][0],sB:w[1][0],n:w[0][1],n2:w[1][1]}}
+// an every-other-day plan depends on the start date, so its timetable is worked out again whenever that changes
+function reAlt(){const m=D("meta"),p=m.plan;if(!p||!p.rot||!p.rot.alt)return;const x=altWeeks(p.rot.alt,m.start,p.days.slice(p.rot.len).map(d=>d.id));m.plan={...p,rot:{...p.rot,n:x.n,n2:x.n2}};m.sched=x.s;m.schedB=x.sB;touch("meta")}
+const perW=(r,n)=>r.alt&&n%2===0?r.n2:r.n,rotAt=(r,n)=>r.alt?Math.ceil((n-1)/2)*r.n+Math.floor((n-1)/2)*r.n2:(n-1)*r.n;
+const isB=n=>{const r=rotOf();return !!(r&&r.alt&&(n||curWeek())%2===0)};
+function schedRaw(n){if(isB(n)&&ok7(D("meta").schedB))return D("meta").schedB;const x=D("meta").sched;const p=D("meta").plan;return ok7(x)?x:p&&ok7(p.sched)?p.sched:SCHED0}
 // A rotating plan (Push, Pull, Legs over 4 or 5 days) keeps places r0, r1… on its weekdays. Each week starts where the last one stopped.
 const rotOf=()=>{const p=D("meta").plan;return p&&p.rot&&DAYS[0]===p.days[0]?p.rot:null};
-const resolve=(v,n)=>{const r=rotOf();return r&&/^r\d$/.test(v)?DAYS[((n-1)*r.n+ +v[1])%r.len].id:v};
-function sched(n){const k=Math.min(NW,Math.max(1,n||curWeek()));return rotOf()?schedRaw().map(v=>resolve(v,k)):schedRaw()}
-function daysOf(n){const r=rotOf();return r?[...Array(r.n)].map((_,i)=>DAYS[((n-1)*r.n+i)%r.len]).concat(DAYS.slice(r.len)):DAYS}
+const resolve=(v,n)=>{const r=rotOf();return r&&/^r\d$/.test(v)?DAYS[(rotAt(r,n)+ +v[1])%r.len].id:v};
+function sched(n){const k=Math.min(NW,Math.max(1,n||curWeek()));return rotOf()?schedRaw(k).map(v=>resolve(v,k)):schedRaw()}
+function daysOf(n){const r=rotOf();return r?[...Array(perW(r,n))].map((_,i)=>DAYS[(rotAt(r,n)+i)%r.len]).concat(DAYS.slice(r.len)):DAYS}
 const dowOf=id=>sched(ui.week).indexOf(id),dowTxt=id=>{const i=dowOf(id);return i<0?"":DOWN[i]+" · "};
 const daySmall=(id,t)=>`${dowOf(id)<0?"":`<i>${DOWN[dowOf(id)]}</i>`}<i>${t}</i>`;
 const dayList=()=>[...daysOf(ui.week||curWeek())].sort((a,b)=>{const f=x=>{const i=dowOf(x.id);return i<0?9:WEEK.indexOf(i)};return f(a)-f(b)});
 // each workout sits on one day only: picking one that is already placed swaps the two days
-const nmOf=v=>SFULL[resolve(v,ui.week||curWeek())];
-function setSched(i,id){const x=[...schedRaw()],was=x[i],j=id?x.indexOf(id):-1;if(was===id)return;x[i]=id;if(j>=0)x[j]=was;D("meta").sched=x;touch("meta");const y=scrollY;render();scrollTo(0,y);
+const nmOf=v=>SFULL[resolve(v,curWeek())];
+function setSched(i,id){const x=[...schedRaw()],was=x[i],j=id?x.indexOf(id):-1;if(was===id)return;x[i]=id;if(j>=0)x[j]=was;D("meta")[isB()?"schedB":"sched"]=x;touch("meta");const y=scrollY;render();scrollTo(0,y);
   toast(j>=0?`${DOWN[i]}: ${nmOf(id)} · ${DOWN[j]}: ${nmOf(was)}`:`${DOWN[i]}: ${nmOf(id)}`)}
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.sday)setSched(+t.dataset.sday,t.value)});
 const DAY_IDX=Object.fromEntries(DAYS.map((d,i)=>[d.id,i]));
@@ -608,9 +618,9 @@ const CLASSIC=DAYS.slice(),CARD0={...SCARD},FULL0={...SFULL},wipe=o=>Object.keys
 function planDays(pl){return pl&&Array.isArray(pl.days)&&pl.days.length&&pl.days.every(d=>d&&/^[\w-]+$/.test(d.id)&&Array.isArray(d.ex))?pl.days:CLASSIC}
 function setDays(l){if(l.length===DAYS.length&&l.every((d,i)=>d===DAYS[i]))return;DAYS.length=0;DAYS.push(...l);
   wipe(DAY_IDX);wipe(exById);DAYS.forEach((d,i)=>{DAY_IDX[d.id]=i;d.ex.forEach(e=>{exById[e.id]=e;e.day=d.id})})}
-function applyPlan(){const p=D("meta").plan,l=planDays(p),r=l!==CLASSIC&&p.rot;setDays(l);TOT=NW*(r?r.n+l.length-r.len:l.length);wipe(SCARD);wipe(SFULL);
-  if(l===CLASSIC){Object.assign(SCARD,CARD0);Object.assign(SFULL,FULL0)}else{SCARD[""]=["Rest"];SFULL[""]="Rest";l.forEach(d=>{SCARD[d.id]=d.card||[d.name];SFULL[d.id]=d.name});if(r)for(let i=0;i<r.n;i++)SCARD["r"+i]=[""]}
-  const nd=TOT/NW;document.documentElement.style.setProperty("--nd",nd>5?3:nd);if(ui.day&&!DAY_IDX.hasOwnProperty(ui.day))ui.day=""}
+function applyPlan(){const p=D("meta").plan,l=planDays(p),r=l!==CLASSIC&&p.rot;setDays(l);TOT=r?rotAt(r,NW+1)+NW*(l.length-r.len):NW*l.length;wipe(SCARD);wipe(SFULL);
+  if(l===CLASSIC){Object.assign(SCARD,CARD0);Object.assign(SFULL,FULL0)}else{SCARD[""]=["Rest"];SFULL[""]="Rest";l.forEach(d=>{SCARD[d.id]=d.card||[d.name];SFULL[d.id]=d.name});if(r)for(let i=0;i<Math.max(r.n,r.n2||0);i++)SCARD["r"+i]=[""]}
+  const nd=r?perW(r,1)+l.length-r.len:l.length;document.documentElement.style.setProperty("--nd",nd>5?3:nd);if(ui.day&&!DAY_IDX.hasOwnProperty(ui.day))ui.day=""}
 
 /* ================= HELPERS ================= */
 const $=s=>document.querySelector(s);
@@ -718,13 +728,13 @@ const copy=x=>JSON.parse(JSON.stringify(x)),used=w=>Object.values(w).some(x=>Obj
 // puts the current run into the history and empties the 12 weeks. A run with workouts in it is never dropped
 function setAside(){
   pinAll();const m=D("meta"),w={};if(!Array.isArray(D("past").l))docs.past.l=[];for(let k=1;k<=NW;k++)if(Object.keys(W(k).s).length)w["w"+k]=W(k);
-  docs.past.l=runs().filter(r=>used(r.w));runs().push({start:m.start,end:today(),swaps:copy(m.swaps||{}),w,...(m.plan?{plan:m.plan}:{}),...(m.sr?{sr:copy(m.sr)}:{}),sched:[...schedRaw()]});touch("past");
+  docs.past.l=runs().filter(r=>used(r.w));runs().push({start:m.start,end:today(),swaps:copy(m.swaps||{}),w,...(m.plan?{plan:m.plan}:{}),...(m.sr?{sr:copy(m.sr)}:{}),sched:[...schedRaw(1)],...(m.schedB?{schedB:[...m.schedB]}:{})});touch("past");
   for(let k=1;k<=NW;k++){docs["w"+k]={t:0,s:{}};touch("w"+k)}}
 // makes an earlier run the current one again, with its own plan, timetable and swaps
 function bringBack(r){const m=D("meta");for(let k=1;k<=NW;k++){docs["w"+k]=r.w["w"+k]||{t:0,s:{}};touch("w"+k)}
-  m.start=r.start;m.swaps=r.swaps||{};const same=JSON.stringify(m.plan||0)===JSON.stringify(r.plan||0);if(r.plan)m.plan=r.plan;else delete m.plan;if(r.sr)m.sr=r.sr;else delete m.sr;if(r.sched)m.sched=r.sched;else if(!same)delete m.sched;touch("meta");applyPlan()}
+  m.start=r.start;m.swaps=r.swaps||{};const same=JSON.stringify(m.plan||0)===JSON.stringify(r.plan||0);if(r.plan)m.plan=r.plan;else delete m.plan;if(r.sr)m.sr=r.sr;else delete m.sr;if(r.sched)m.sched=r.sched;else if(!same)delete m.sched;if(r.schedB)m.schedB=r.schedB;else delete m.schedB;touch("meta");applyPlan()}
 function resetProgram(){
-  setAside();const m=D("meta");[...Object.values(m.swaps||{}),...Object.values(m.sr||{})].forEach(x=>{x.from=1});m.start=today();touch("meta");firstWeek()}
+  setAside();const m=D("meta");[...Object.values(m.swaps||{}),...Object.values(m.sr||{})].forEach(x=>{x.from=1});m.start=today();touch("meta");reAlt();applyPlan();firstWeek()}
 // anything logged since is set aside too, so undoing never loses a workout
 function undoReset(){
   const r=runs().pop();if(!r)return;if(logged()){setAside()}touch("past");bringBack(r);firstWeek()}
@@ -732,8 +742,8 @@ function undoReset(){
 function switchPlan(pl,start,resume){
   setAside();const m=D("meta"),l=runs(),i=l.map(r=>!r.plan).lastIndexOf(true),old=i>=0?l[i]:null;
   if(!pl&&resume&&old){l.splice(i,1);old.start=addDays(old.start,7*Math.round((parseD(today())-parseD(old.end))/6048e5));bringBack(old)}
-  else{delete m.sr;if(pl){m.plan=pl;m.swaps={};m.sched=[...pl.sched]}else{delete m.plan;m.swaps=copy(old&&old.swaps||{});if(old&&old.sr)m.sr=copy(old.sr);[...Object.values(m.swaps),...Object.values(m.sr||{})].forEach(x=>{x.from=1});if(old&&old.sched)m.sched=[...old.sched];else delete m.sched}
-    m.start=start||today();touch("meta");applyPlan()}
+  else{delete m.sr;delete m.schedB;if(pl){m.plan=pl;m.swaps={};m.sched=[...pl.sched]}else{delete m.plan;m.swaps=copy(old&&old.swaps||{});if(old&&old.sr)m.sr=copy(old.sr);[...Object.values(m.swaps),...Object.values(m.sr||{})].forEach(x=>{x.from=1});if(old&&old.sched)m.sched=[...old.sched];else delete m.sched}
+    m.start=start||today();touch("meta");reAlt();applyPlan()}
   firstWeek()}
 function curWeek(){const m=D("meta");const d=Math.floor((parseD(today())-parseD(m.start||mondayOf(new Date())))/864e5);return Math.min(NW,Math.max(1,Math.floor(d/7)+1))}
 function exName(n,day,ex){const s=W(n).s[day];if(s&&s.swap&&s.swap[ex.id])return s.swap[ex.id];if(s&&s.nm&&s.nm[ex.id])return s.nm[ex.id];const p=D("meta").swaps[ex.id];if(p&&n>=p.from)return p.name;return ex.name}
@@ -750,7 +760,8 @@ function plannedSets(n,ex){
 const adjOf=(n,day)=>{const s=W(n).s[day];return s&&s.adj&&!WEEKS[n-1].dl?s.adj:null};
 function setsFor(n,day,ex){const a=adjOf(n,day),p=plannedSets(n,ex).map(x=>a?{...x,rirT:x.rirT.replace(/\d+/g,v=>+v+a.rir),hot:0}:x);return S(n,day).light&&!WEEKS[n-1].dl?p.slice(0,1):p}
 function logOf(n,day,ex,len){const s=S(n,day);let l=s.sets[ex.id];if(!Array.isArray(l))l=s.sets[ex.id]=[];while(l.length<len)l.push({w:"",r:"",d:false});return l}
-const order=(n,day)=>n*10+DAY_IDX[day];
+// place of a workout in the whole program. In a rotating plan that depends on where the week starts
+const order=(n,day)=>{const r=rotOf(),i=DAY_IDX[day];return n*20+(r&&i<r.len?(i-rotAt(r,n)%r.len+r.len)%r.len:i)};
 const incOf=(name,ex)=>name!==ex.name&&CAT[name]?CAT[name].inc:ex.inc;
 // once a set is logged, the exercise name is pinned to that session, so later swaps never rename old records
 const pin=(s,exId,name)=>{(s.nm=s.nm||{})[exId]=name};
@@ -988,8 +999,8 @@ function renderBody(){
 /* program */
 function renderPlan(){
   const m=D("meta");
-  let h=(window.PLAN?PLAN.card():"")+(window.TRN?TRN.card():"")+`<div class="card"><h3 style="font-size:26px">12-week program</h3><p class="mut" style="margin:2px 0 8px;font-size:13.5px">${m.plan?`${esc(DAYS.map(d=>d.name).join(", "))}. Two 5-week blocks, each followed by a deload.${rotOf()?" The workouts rotate, so each week starts where the last one stopped. This is the current week.":""}`:"Upper A, Lower A, Upper B, Lower B, then an arms and weak points day. Two 5-week blocks, each followed by a deload. Arms get trained three times a week."}</p>
-  <div class="sched">${WEEK.map(i=>{const raw=schedRaw()[i],id=resolve(raw,curWeek());return `<div class="sday ${id?"on":""}"><b>${DOWN[i]}</b><span>${SCARD[id].map(t=>`<i>${esc(t)}</i>`).join("")}</span><select data-sday="${i}" aria-label="${DOWL[i]} workout">${[...(rotOf()?[...Array(rotOf().n)].map((_,i)=>"r"+i).concat(DAYS.slice(rotOf().len).map(d=>d.id)):DAYS.map(d=>d.id)),""].map(o=>`<option value="${o}" ${o===raw?"selected":""}>${esc(SFULL[resolve(o,curWeek())])}</option>`).join("")}</select></div>`}).join("")}</div><p class="mut" style="font-size:12.5px;margin:8px 0 0">Tap a day to change its workout. If it’s already on another day, the two swap.${(m=>m.length?` <b style="color:var(--amb)">Not on a day: ${m.map(d=>esc(SFULL[d.id])).join(", ")}.</b> You can still open it in Train.`:"")(daysOf(curWeek()).filter(d=>!sched().includes(d.id)))}</p></div>`;
+  let h=(window.PLAN?PLAN.card():"")+(window.TRN?TRN.card():"")+`<div class="card"><h3 style="font-size:26px">12-week program</h3><p class="mut" style="margin:2px 0 8px;font-size:13.5px">${m.plan?`${esc(DAYS.map(d=>d.name).join(", "))}. Two 5-week blocks, each followed by a deload.${rotOf()?rotOf().alt?" You train every other day, so the weekdays shift each week. This is the current week, and a day you move repeats every second week.":" The workouts rotate, so each week starts where the last one stopped. This is the current week.":""}`:"Upper A, Lower A, Upper B, Lower B, then an arms and weak points day. Two 5-week blocks, each followed by a deload. Arms get trained three times a week."}</p>
+  <div class="sched">${WEEK.map(i=>{const raw=schedRaw()[i],id=resolve(raw,curWeek());return `<div class="sday ${id?"on":""}"><b>${DOWN[i]}</b><span>${SCARD[id].map(t=>`<i>${esc(t)}</i>`).join("")}</span><select data-sday="${i}" aria-label="${DOWL[i]} workout">${[...(rotOf()?[...Array(perW(rotOf(),curWeek()))].map((_,i)=>"r"+i).concat(DAYS.slice(rotOf().len).map(d=>d.id)):DAYS.map(d=>d.id)),""].map(o=>`<option value="${o}" ${o===raw?"selected":""}>${esc(SFULL[resolve(o,curWeek())])}</option>`).join("")}</select></div>`}).join("")}</div><p class="mut" style="font-size:12.5px;margin:8px 0 0">Tap a day to change its workout. If it’s already on another day, the two swap.${(m=>m.length?` <b style="color:var(--amb)">Not on a day: ${m.map(d=>esc(SFULL[d.id])).join(", ")}.</b> You can still open it in Train.`:"")(daysOf(curWeek()).filter(d=>!sched().includes(d.id)))}</p></div>`;
   if(window.PLAN)h+=PLAN.library();
   h+=`<h3 class="blockh">Week by week</h3><div class="card plan">${WEEKS.map(w=>`<div class="w ${w.dl?"dl":""}"><b>${w.n}</b><div><h4>${esc(w.title)}</h4><p style="color:var(--ink)">${esc(effort(w))}</p><p>${esc(wkNote(w))}</p></div></div>`).join("")}</div>`;
   h+=`<h3 class="blockh">How to run it</h3><div class="card prose">
@@ -1214,7 +1225,7 @@ document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="exSel"){ui.exSel=t.value;saveUI();const y=scrollY;render();scrollTo(0,y)}
   else if(t.id==="target"){const v=num(t.value);D("meta").target=v!=null&&v>20&&v<400?r1(v):null;touch("meta");render()}
-  else if(t.id==="start"&&t.value){D("meta").start=t.value;touch("meta");ui.week=curWeek();fixDay();saveUI();toast("Program dates updated")}
+  else if(t.id==="start"&&t.value){D("meta").start=t.value;touch("meta");reAlt();applyPlan();ui.week=curWeek();fixDay();saveUI();toast("Program dates updated")}
   else if(t.id==="barW"){D("meta").bar=+t.value;touch("meta")}
   else if(t.id==="bwDate"){const B=D("body").e,v=B[t.value];const i=$("#bwIn");i.value=v!=null?fmtKg(v):"";$('[data-act="bwsave"]').textContent=v!=null?"Update":"Save"}
   else if((t.id==="restore"||t.id==="nrestore")&&t.files&&t.files[0]){const f=t.files[0];f.text().then(txt=>{let j;try{j=JSON.parse(txt)}catch(_){toast("That file isn't a backup");return}if(!j||j.app!=="h8"||!j.docs){toast("That file isn't a backup from this app");return}
