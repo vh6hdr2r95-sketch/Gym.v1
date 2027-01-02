@@ -7,7 +7,8 @@
 const C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNativePlatform()||!C.nativePromise)return;
 const os=C.getPlatform(),ios=os==="ios",N=(p,m,o)=>C.nativePromise(p,m,o||{}),H=(m,o)=>N("Health",m,o),X=(m,o)=>N("H12HealthSync",m,o);
 const p2=n=>String(n).padStart(2,"0"),ymd=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()),ms=s=>new Date(s).getTime();
-const READ=["steps","distance","calories","basalCalories","sleep","restingHeartRate","heartRateVariability","respiratoryRate","oxygenSaturation","vo2Max","weight","bodyFat","workouts",ios?"exerciseTime":"totalCalories"];
+// Android asks only for what the app uses
+const READ=ios?["steps","distance","calories","basalCalories","sleep","restingHeartRate","heartRateVariability","respiratoryRate","oxygenSaturation","vo2Max","weight","bodyFat","workouts","exerciseTime"]:["steps","distance","calories","totalCalories","basalCalories","sleep","restingHeartRate","heartRateVariability","heartRate"];
 const fail=(code,msg)=>{throw {code,msg}};
 async function available(){const a=await H("isAvailable");if(!a.available)fail("unavailable",a.reason||"")}
 let hist=null; // Android only: may this app read more than the last 30 days?
@@ -30,9 +31,17 @@ async function totals(days){
     for(const [k,t,m] of [["st","steps",1],["km","distance",.001],["ae","calories",1]])try{const r=await H("queryAggregated",{dataType:t,startDate:from.toISOString(),endDate:to.toISOString(),bucket:"day",aggregation:"sum"});q[k]={};(r.samples||[]).forEach(s=>{if(s.value>0)q[k][ymd(new Date(ms(s.startDate)+6e4))]=s.value*m});got++}catch(x){err=x}
     if(!got)throw err;return {q,part:true}}}
 
+// Android: app names instead of package names. An app not in the list shows its package name
+const APPS={"com.garmin.android.apps.connectmobile":"Garmin Connect","com.sec.android.app.shealth":"Samsung Health","com.fitbit.FitbitMobile":"Fitbit","com.google.android.apps.fitness":"Google Fit","com.ouraring.oura":"Oura","com.whoop.android":"WHOOP","com.withings.wiscale2":"Withings","com.huami.watch.hmwatchmanager":"Zepp","com.xiaomi.wearable":"Mi Fitness","fi.polar.polarflow":"Polar Flow","com.coros.coros":"COROS"};
+const named=n=>APPS[n]||(n==="android"?"This phone":n);
+function droidOf(r){const src={};for(const k in r.src||{}){src[k]={};for(const d in r.src[k])src[k][d]=r.src[k][d].map(named)}
+  return {q:r.q||{},est:r.est||{},src,sleep:(r.sleep||[]).map(([g,s,e,n])=>[g,s,e,named(n),""]),miss:r.miss||[],from:r.from,at:r.at}}
+// the last few days only: quick enough to run every minute while the app is on screen
+async function live({days=3}){if(ios)fail("failed");return droidOf(await X("readAll",{days}))}
+
 async function sync({days=30}){
   await available();const ok=await granted();if(!ios&&!ok.length)fail("auth");
-  if(!ios&&!hist)days=Math.min(days,30);
+  if(!ios){if(!hist)days=Math.min(days,30);return droidOf(await X("readAll",{days}))}
   const now=new Date(),from=new Date(now.getFullYear(),now.getMonth(),now.getDate()-days+1),miss=[],may=t=>ios||ok.includes(t);
   const read=(t,ex)=>H("readSamples",{dataType:t,startDate:new Date(from.getTime()-(ex||0)).toISOString(),endDate:now.toISOString(),limit:40000,ascending:true}).then(r=>r.samples||[]);
   const out={q:{},src:{},sleep:[],wo:[],from:from.getTime(),miss};let good=0;
@@ -47,8 +56,8 @@ const CMD={
   async status(){await available();if(ios){try{return {ask:!!(await X("status",{})).ask}}catch(e){return {}}}return {ask:!(await granted()).length}},
   async authorize(){await available();const r=await H("requestAuthorization",{read:READ,write:[],requestHistoryAccess:!ios});if(!ios){hist=!!r.historyAccessAuthorized;if(!(r.readAuthorized||[]).length)fail("auth")}
     try{await X("startBackground",{ask:true})}catch(e){}return {}},
-  sync,
-  async cached(){return X("cached",{})}, // totals saved by the last background sync
+  sync,live,
+  async cached(){const c=await X("cached",{});return ios||!c.q?c:droidOf(c)}, // readings saved by the last background sync
   async background(){return X("startBackground",{})},
   async settings(){if(!ios)await H("openHealthConnectSettings");return {}},
   async share({name,text}){const f=await N("Filesystem","writeFile",{path:name,data:text,directory:"CACHE",encoding:"utf8"});try{await N("Share","share",{title:name,files:[f.uri]});return {done:true}}catch(e){if(/cancel/i.test(e&&e.message||""))return {done:false};throw e}}

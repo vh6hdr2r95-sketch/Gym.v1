@@ -141,6 +141,7 @@ function commitNative(st,r,opt={}){
   const off=new Set((st.cfg&&st.cfg.hide)||[]),done={},c=Collector();
   for(const k in r.q||{}){const M=METRICS[k];if(!M||off.has(k))continue;const L=LIMIT[k];
     for(const d in r.q[k]){const v=r.q[k][d];if(typeof v!=="number"||!isFinite(v)||(Array.isArray(L)?v<L[0]||v>L[1]:v<=0||v>L))continue;
+      const was=st.days[d]&&st.days[d].o&&st.days[d].o[k];if(k==="rhr"&&r.est&&r.est.rhr&&r.est.rhr[d]&&(was==="m"||was==="h"))continue; // an estimate never replaces a real reading
       const o=st.days[d]=st.days[d]||{};o[k]=rnd(v,M.k==="sum"?(M.d?100:1):10);const q=(r.src&&r.src[k]&&r.src[k][d])||[];(o.q=o.q||{})[k]=q.map(cleanSrc).slice(0,3);(o.o=o.o||{})[k]=r.est&&r.est[k]&&r.est[k][d]?"e":"m";done[k]=(done[k]||0)+1;
       q.forEach(n=>{const z=c.src(n),e=c.names[z]=c.names[z]||{last:0,m:{}};e.m[k]=1;const [y,m,dd]=d.split("-").map(Number),t=new Date(y,m-1,dd,12).getTime();if(t>e.last)e.last=t})}}
   (r.sleep||[]).forEach(([g,s,e,n,dev])=>c.addSleep(g,s,e,c.src(n,dev)));
@@ -308,18 +309,28 @@ const syncBtn=(c="acc")=>andWeb&&!cloud()?"":`<button class="btn ${c} hsync" dat
 // changes only the status text and buttons, so a sync never closes or moves what you're looking at
 function paint(){document.querySelectorAll("[data-hst]").forEach(e=>e.innerHTML=statHTML());document.querySelectorAll(".hsync").forEach(b=>{b.disabled=busySync();b.innerHTML=busySync()?'<i class="hspin"></i>Syncing…':"Sync Health Data"});const x=$("#herr");if(x){x.textContent=nerr?hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Health Data to try again."):"";x.hidden=!nerr}}
 async function nsync(manual){
-  if(!native||syncing||!connected()||(!manual&&(Date.now()-tried<30000||within(st.last,st.tried))))return false;
+  if(!native||syncing||!connected()||(!manual&&(Date.now()-tried<30000||within(droid?st.deep:st.last,st.tried))))return false;
   syncing=true;tried=Date.now();paint();let ok=false;
   try{const days=st.full?Math.min(HDAYS,Math.max(7,Math.ceil((Date.now()-st.last)/864e5)+3)):HDAYS;
     const r=await call("sync",{days},st.full?30000:120000),before=JSON.stringify(st);
     const t=today(),done=H.commitNative(st,r);if(st.days[t]&&!st.days[t].g)st.days[t].g=isTrain(t)?cfg().goalT:cfg().goalR;
-    st.full=true;st.tried=Date.now();st.miss=r.miss||[];st.none=Object.keys(done).length?0:1;
+    st.full=true;st.tried=st.deep=Date.now();st.miss=r.miss||[];st.none=Object.keys(done).length?0:1;
     if(!st.none)st.last=Date.now(); // only real readings count as a successful sync
     if(!save()){st=JSON.parse(before);throw {code:"storage"}}
     nerr=null;ok=true;syncing=false;if(ui.tab==="prog")softRender();
     if(manual)toast(st.none?"No readings came through":"Apple Health is up to date")
   }catch(e){nerr=e&&e.code?e:{code:"failed"};if(manual)toast("Sync didn’t finish")}
   syncing=false;if(ui.tab==="prog"&&nerr&&nerr.code==="auth")softRender();paint();return ok}
+// Android: while the app is on screen it looks for new readings every minute. Older days are re-read every 6 hours, or after a gap
+async function liveSync(){
+  if(!droid||syncing||!connected()||document.visibilityState!=="visible")return;
+  if(!st.full||!within(st.deep)&&(Date.now()-(st.deep||0)>216e5||Date.now()-st.last>1728e5)){nsync();return}
+  syncing=quietly=true;let same=true;
+  try{const r=await call("live",{days:3}),before=JSON.stringify(st),seen=JSON.stringify([st.days,st.seg]),t=today(),done=H.commitNative(st,r);
+    if(st.days[t]&&!st.days[t].g)st.days[t].g=isTrain(t)?cfg().goalT:cfg().goalR;same=seen===JSON.stringify([st.days,st.seg]);
+    st.miss=r.miss||[];if(Object.keys(done).length)st.last=Date.now();
+    if(!save())st=JSON.parse(before);else nerr=null}catch(e){} // tries again in a minute
+  syncing=quietly=false;if(!same&&(ui.tab==="prog"||ui.tab==="food"))softRender();paint()}
 // automatic sync: collect what the Shortcut uploaded, store it, then clear the private repository
 // Returns how many uploads held readings, or -1 if it failed
 async function cloudSync(manual){
@@ -344,11 +355,33 @@ async function connect(){
 const HELLO="h12-native-hello";const hello=on=>{try{on===undefined||localStorage.setItem(HELLO,on?"1":"0")}catch(e){}try{return localStorage.getItem(HELLO)!=="0"}catch(e){return false}};
 const hasData=()=>Object.keys(D("body").e).length>0||[...Array(WEEKS.length)].some((_,i)=>Object.values(W(i+1).s).some(x=>x&&x.sets&&Object.values(x.sets).some(l=>(l||[]).some(y=>y&&y.d))));
 function helloSheet(){const has=hasData();sheet(`<h3>Set up the ${droid?"Android":"iPhone"} app</h3><div class="fsec">1. Bring your data over</div>${has?`<p>Your saved workouts are here.</p>`:`<p>This app starts empty. In your old Home Screen app, tap <b>Progress → Training → Download backup</b>, then choose that file here.</p><label class="btn cbig hfile">Choose backup file<input type="file" id="nrestore" accept="application/json,.json" hidden></label>`}
-  <div class="fsec">2. Connect Apple Health</div><p>${droid?"Android will ask what this app can read. Tap <b>Allow all</b>, then <b>Allow</b>.":"iOS will ask what this app can read. Tap <b>Turn On All</b>, then <b>Allow</b>."} It never writes to Apple Health, and your readings stay on this phone.</p>${B("connect","Connect Apple Health","acc cbig")}${B("later","Not now","cbig ghost")}`)}
+  <div class="fsec">2. Connect Apple Health</div><p>${droid?"Android will ask what this app can read. Tap <b>Allow all</b>, then <b>Allow</b>. If it asks about background access, allow that too, so readings arrive by themselves.":"iOS will ask what this app can read. Tap <b>Turn On All</b>, then <b>Allow</b>."} It never writes to Apple Health, and your readings stay on this phone.</p>${B("connect","Connect Apple Health","acc cbig")}${B("later","Not now","cbig ghost")}${droid?watchHelp():""}`)}
 async function nstart(){
-  if(CAP){CAP.listen(()=>nsync());if(connected()){try{const c=await call("cached");if(c.q&&c.at>st.last){const d=H.commitNative(st,{q:c.q,from:c.at});st.bg=c.at;if(Object.keys(d).length)st.last=c.at;save();if(ui.tab==="prog")softRender()}}catch(e){}call("background").catch(()=>{})}}
+  if(CAP){CAP.listen(()=>droid?liveSync():nsync());if(droid)setInterval(liveSync,60000);if(connected()){try{const c=await call("cached");if(c.q&&c.at>st.last){const d=H.commitNative(st,droid?c:{q:c.q,from:c.at});st.bg=c.at;if(Object.keys(d).length)st.last=c.at;save();if(ui.tab==="prog")softRender()}}catch(e){}call("background").catch(()=>{})}}
   try{const x=await call("status");expires=x.expires||null;if(connected()&&x.ask){nerr={code:"auth"}}}catch(e){}
   if(hello()&&!connected())helloSheet();if(ui.tab==="prog")softRender();if(!nerr)nsync()}
+
+/* ---------- first visit: Android or iPhone? ---------- */
+const PICK="h12-device",picked=v=>{try{localStorage.setItem(PICK,v)}catch(e){}};
+const APK="https://github.com/vh6hdr2r95-sketch/Gym.v1/releases/latest/download/Hypertrophy-12.apk",REL="https://api.github.com/repos/vh6hdr2r95-sketch/Gym.v1/releases/latest";
+const watchHelp=open=>[["Garmin","In Garmin Connect open <b>More → Settings → Health Connect</b> (or <b>Connected Apps</b>) and turn everything on. It needs Android 14 or newer. If it isn’t listed, update Garmin Connect: Garmin hasn’t given it to everyone yet. Garmin may not share HRV, and resting heart rate is estimated from your heart rate if it’s missing."],
+  ["Samsung Galaxy Watch","In Samsung Health open <b>Settings → Health Connect</b> and allow everything."],["Fitbit or Pixel Watch","In the Fitbit app open its <b>Health Connect</b> settings and turn on syncing."],
+  ["Another watch or ring","Look in its app’s settings for <b>Health Connect</b>. If it isn’t there, that app can’t share with other Android apps."]].map(([n,t])=>`<details class="tools"><summary>${n}</summary><p style="font-size:13.5px">${t}</p></details>`).join("");
+function deviceSheet(){const o=[["isdroid","Android"],["isiphone","iPhone"]];if(iosWeb)o.reverse();const sure=onAndroid||iosWeb;
+  sheet(`<h3>Which phone do you use?</h3><p>This sets up the version that suits it.${sure?` This looks like ${onAndroid?"an Android phone":"an iPhone"}.`:""}</p>${o.map(([k,t],i)=>B(k,t,"cbig"+(sure&&!i?" acc":""))).join("")}${B("web","Just use the website","cbig ghost")}`)}
+function androidSheet(){sheet(`<h3>Get the Android app</h3><p>Android only lets installed apps read your watch and phone’s health data. This one brings in steps, sleep, heart readings and energy by itself.</p>
+  ${onAndroid?`<a class="btn acc cbig" style="display:grid;color:var(--accink)" href="${APK}" data-hl="gotapk">Download the app</a>`:`<p class="verdict">Open this page on the Android phone to download it.</p>`}
+  <ol class="cmet"><li>Open the downloaded file. If Android asks, allow your browser to install apps.</li><li>Android warns that it isn’t from the Play Store. Tap <b>Install</b>.</li><li>Open <b>Hypertrophy 12</b> and tap <b>Connect Health Connect</b>, then <b>Allow all</b>.</li></ol>
+  <p class="mut" style="font-size:13px">On Android 13 or older, install <b>Health Connect</b> from the Play Store first.${hasData()?" The app starts empty: download a backup in Progress → Training and choose it in the app. Progress photos aren’t in backups.":""}</p>
+  <div class="fsec">Share your watch’s readings</div>${watchHelp()}${B("web","Keep using the website","cbig ghost")}`)}
+function iphoneSheet(){const home=navigator.standalone;sheet(`<h3>Set up your iPhone</h3>${home||!iosWeb?"":`<ol class="cmet"><li>In Safari tap <b>Share → Add to Home Screen</b>.</li><li>Open the app from your Home Screen.</li></ol>`}<p>${home?"Apple Health can send your steps, sleep and heart readings here. You set up one shortcut, once.":"Then connect Apple Health in <b>Progress → Health</b>, to bring in steps, sleep and heart readings."}</p>${home?B("iphsync","Connect Apple Health","acc cbig")+B("iphok","Not now","cbig ghost"):B("iphok","Got it","acc cbig")}`)}
+// only people with nothing saved yet are asked, and only once
+function firstVisit(){let p=1;try{p=localStorage.getItem(PICK)}catch(e){}if(native||p||connected()||Object.keys(st.days).length||hasData()||D("meta").profile||D("meta").plan||$("#sheet").classList.contains("on"))return;picked("seen");deviceSheet()}
+// the Android app carries its own copy of the website, so it says when a newer one is out. Looks once a day
+async function newer(){const mine=window.H12_BUILD||0;if(!droid||!mine||!navigator.onLine)return;
+  try{const K="h12-newer",t=+(localStorage.getItem(K)||0);if(Date.now()-t<864e5&&t<=Date.now())return;const r=await fetch(REL);if(!r.ok)return;const n=+((await r.json()).tag_name||"").replace(/\D/g,"");if(!(n>mine)){localStorage.setItem(K,Date.now());return} // keeps showing until it's installed
+    if($("#upd"))return;const e=document.createElement("section");e.id="upd";e.className="card";e.style.marginBottom="12px";e.setAttribute("role","status");
+    e.innerHTML=`<p style="margin:0 0 8px"><b>A new version is ready.</b> Download it and install it over this one. Your data stays as it is.</p><a class="btn acc" style="display:inline-grid;color:var(--accink)" href="${APK}" target="_blank" rel="noopener">Download update</a>`;$("#main").before(e)}catch(e){}}
 
 /* ---------- training links ---------- */
 // next workout on the calendar that isn't finished yet
@@ -451,14 +484,14 @@ function sessionTimes(){const o=[];for(let n=1;n<=WEEKS.length;n++)DAYS.forEach(
 const linked=(w,ss)=>ss.find(x=>Math.min(x.e,w.e)-Math.max(x.s,w.s)>.4*Math.min(x.e-x.s||6e4,w.e-w.s));
 const freeWeights=()=>{const e=D("body").e;return Object.keys(st.days).filter(d=>st.days[d].kg!=null&&e[d]==null&&d<=today())};
 function connCard(){
-  if(native){const on=connected(),need=nerr&&nerr.code==="auth",none=on&&st.full&&!syncing?["st","sleep","rhr","hrv","ae","km","rr"].filter(k=>k==="sleep"?!Object.values(st.days).some(d=>d.s):!latest(k)):[],ex=expires&&new Date(expires),left=ex?(ex-Date.now())/864e5:99;
+  if(native){const on=connected(),need=nerr&&nerr.code==="auth",none=on&&st.full&&!syncing?["st","sleep","rhr","hrv","ae","km"].filter(k=>!cfg().hide.includes(k)&&(k==="sleep"?!Object.values(st.days).some(d=>d.s):!latest(k))):[],ex=expires&&new Date(expires),left=ex?(ex-Date.now())/864e5:99;
     return `<section class="card hgap"><div class="cth"><h3>Apple Health</h3><span class="hstat" data-hst>${statHTML()}</span></div>
     <p id="herr" class="verdict" role="alert" ${nerr?"":"hidden"}>${nerr?esc(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Health Data to try again."):""}</p>
-    ${on?`<p class="mut" style="margin:4px 0 10px">${st.full?lastTxt():"First sync: this can take a minute."} It refreshes when you open the app or this tab${CAP?", and in the background when "+(droid?"Android":"iOS")+" allows":""}.</p>${st.miss&&st.miss.length?`<p class="verdict">Couldn’t read this time: ${esc(st.miss.join(", "))}.</p>`:""}<div class="cacts">${need?B("guide","Allow access","acc"):syncBtn()}${B("perms","Health permissions","ghost")}</div>${none.length&&!need?`<p class="mut" style="font-size:12.5px;margin:10px 0 0">Nothing found for ${none.map(k=>k==="sleep"?"sleep":METRICS[k].n.toLowerCase()).join(", ")}. Either it wasn’t recorded or it’s switched off in Health permissions.</p>`:""}`
+    ${on?`<p class="mut" style="margin:4px 0 10px">${st.full?lastTxt():"First sync: this can take a minute."} ${droid?"It updates every minute while the app is open, and about every 15 minutes in the background when Android allows.":`It refreshes when you open the app or this tab${CAP?", and in the background when iOS allows":""}.`}</p>${st.miss&&st.miss.length?`<p class="verdict">Couldn’t read this time: ${esc(st.miss.join(", "))}.</p>`:""}<div class="cacts">${need?B("guide","Allow access","acc"):syncBtn()}${B("perms","Health permissions","ghost")}${droid?B("apps","My watch isn’t showing","ghost"):""}</div>${none.length&&!need?`<p class="mut" style="font-size:12.5px;margin:10px 0 0">Nothing found for ${none.map(k=>k==="sleep"?"sleep":METRICS[k].n.toLowerCase()).join(", ")}. Either it wasn’t recorded or it’s switched off in Health permissions.</p>`:""}`
     :`<p style="margin:4px 0 10px">${droid?"Samsung Health, Fitbit, Garmin and other apps can save to Health Connect.":"Your iPhone, Apple Watch and AirPods already save to Apple Health."} Allow access once and it syncs inside this app.</p>${B("guide","Connect Apple Health","acc cbig")}`}
     <p class="mut" style="font-size:12.5px;margin:10px 0 0">Read-only. Your readings stay on this phone and work offline.</p>
     ${left<31?`<p class="${left<2?"verdict":"mut"}" style="font-size:12.5px;margin:10px 0 0">This install works until <b>${esc(dn(H.ymd(ex)))}, ${clock(ex)}</b>. Before then, connect to your Mac and press Run in Xcode. Your data stays.</p>`:""}</section>`}
-  if(andWeb)return `<section class="card hgap"><h3>Health data${onAndroid?" on Android":""}</h3><p style="margin:4px 0 10px">${onAndroid?"A website can’t read Health Connect. Here you can enter readings by hand. The installed Android app syncs by itself.":"Apple Health works on an iPhone. Here you can enter readings by hand."}</p>${B("man","Enter by hand","acc cbig")}${onAndroid?"":`<label class="btn cbig hfile">Import a Health export file<input type="file" id="hfile" accept=".zip,.xml,.txt,application/zip,text/xml,text/plain" hidden></label>`}<p class="mut" style="font-size:12.5px;margin:0">Everything stays on this phone.</p></section>`;
+  if(andWeb)return `<section class="card hgap"><h3>Health data${onAndroid?" on Android":""}</h3><p style="margin:4px 0 10px">${onAndroid?"A website can’t read Health Connect. Here you can enter readings by hand. The Android app syncs by itself.":"Apple Health works on an iPhone. Here you can enter readings by hand."}</p>${onAndroid?B("getapp","Get the Android app","acc cbig"):""}${B("man","Enter by hand",onAndroid?"cbig":"acc cbig")}${onAndroid?"":`<label class="btn cbig hfile">Import a Health export file<input type="file" id="hfile" accept=".zip,.xml,.txt,application/zip,text/xml,text/plain" hidden></label>`}<p class="mut" style="font-size:12.5px;margin:0">Everything stays on this phone.</p></section>`;
   return `<section class="card hgap"><div class="cth"><h3>Apple Health</h3><span class="hstat" data-hst>${statHTML()}</span></div>
   <p id="herr" class="verdict" role="alert" ${nerr?"":"hidden"}>${nerr?esc(ERR[nerr.code]||ERR.cfail):""}</p>
   ${connected()?`<p class="mut" style="margin:4px 0 10px">${st.last?`Last successful sync: <b style="color:var(--ink)">${dn(H.ymd(new Date(st.last)))}, ${clock(st.last)}</b>`:"Nothing synced yet. Finish the setup, then tap Sync Health Data."}</p>${syncBtn("acc cbig")}`
@@ -468,9 +501,9 @@ function connCard(){
 function healthView(){
   let h=connCard();const ks=Object.keys(METRICS).filter(k=>latest(k)&&!cfg().hide.includes(k));
   if(ks.length){const sel=ks.includes(ui.hsel)?ui.hsel:"";
-    h+=`<div class="hmet">${ks.map(k=>{const l=latest(k);return `<button class="tile" data-hl="met" data-k="${k}" aria-pressed="${k===sel}"><span>${METRICS[k].n}</span><b>${val(k,l.v)}<small> ${METRICS[k].u}</small></b><span>${l.d===today()?"Today":dn(l.d)}${k==="be"&&partDay(l)?" · part day":""}${stale(k,l.d)?" "+oldTag:""}</span></button>`}).join("")}</div>`;
+    h+=`<div class="hmet">${ks.map(k=>{const l=latest(k);return `<button class="tile" data-hl="met" data-k="${k}" aria-pressed="${k===sel}"><span>${METRICS[k].n}</span><b>${val(k,l.v)}<small> ${METRICS[k].u}</small></b><span>${l.d===today()?"Today":dn(l.d)}${k==="be"&&partDay(l)?" · part day":""}${k==="rhr"&&(st.days[l.d].o||{}).rhr==="e"?" · estimated":""}${stale(k,l.d)?" "+oldTag:""}</span></button>`}).join("")}</div>`;
     if(sel){const l=H.lastDays(st.days,today(),30,x=>x[sel]),v=l.filter(x=>x.v!=null),M=METRICS[sel],a=H.mean(v.map(x=>x.v));
-      h+=`<section class="card hgap" id="hdet"><div class="cth"><h3>${M.n}</h3><span class="mut">Last 30 days</span></div>${v.length?(M.k==="sum"?bars(l.map(o=>({...o,hit:true})),{max:Math.max(...v.map(x=>x.v))*1.08,unit:M.n,lab:o=>String(+o.d.slice(8)),tip:o=>o.v==null?dn(o.d)+": no data":`${dn(o.d)}: ${val(sel,o.v)} ${M.u}`}):trend(l,sel))+`<p class="htip" aria-live="polite">Average ${val(sel,a)} ${M.u} over ${v.length} day${v.length>1?"s":""}. Tap the chart for a day.</p>`+table(["Day",M.u||"Count"],v.slice().reverse().map(o=>[dn(o.d),val(sel,o.v)])):`<p class="mut">Nothing in the last 30 days.</p>`}${srcTxt(latest(sel).q)}${sel==="ae"||sel==="be"?`<p class="mut hsrc">Used in your energy estimate. It never changes your calorie target by itself.</p>`:""}</section>`}
+      h+=`<section class="card hgap" id="hdet"><div class="cth"><h3>${M.n}</h3><span class="mut">Last 30 days</span></div>${v.length?(M.k==="sum"?bars(l.map(o=>({...o,hit:true})),{max:Math.max(...v.map(x=>x.v))*1.08,unit:M.n,lab:o=>String(+o.d.slice(8)),tip:o=>o.v==null?dn(o.d)+": no data":`${dn(o.d)}: ${val(sel,o.v)} ${M.u}`}):trend(l,sel))+`<p class="htip" aria-live="polite">Average ${val(sel,a)} ${M.u} over ${v.length} day${v.length>1?"s":""}. Tap the chart for a day.</p>`+table(["Day",M.u||"Count"],v.slice().reverse().map(o=>[dn(o.d),val(sel,o.v)])):`<p class="mut">Nothing in the last 30 days.</p>`}${srcTxt(latest(sel).q)}${sel==="rhr"&&(st.days[latest(sel).d].o||{}).rhr==="e"?`<p class="mut hsrc">Estimated: your watch app shares heart rate but not resting heart rate, so this is your lowest half-hour average each day.</p>`:""}${sel==="ae"||sel==="be"?`<p class="mut hsrc">Used in your energy estimate. It never changes your calorie target by itself.</p>`:""}</section>`}
     const fw=freeWeights();if(fw.length)h+=`<section class="card hgap"><h3>Weigh-ins</h3><p class="mut" style="margin:4px 0 10px">${fw.length} weigh-in${fw.length>1?"s":""} from Apple Health ${fw.length>1?"are":"is"} on days you haven’t logged in Body.</p>${B("bw","Add to Body tab","sm")}</section>`}
   if(st.wo.length){const ss=sessionTimes(),n=ui.hwo||6;
     h+=`<section class="card hgap"><h3>Workouts</h3><p class="mut" style="margin:2px 0 4px;font-size:13px">Kept separate from your workout log, so nothing is counted twice.</p>${st.wo.slice(0,n).map(w=>{const k=linked(w,ss);return `<div class="pr"><span><b>${esc(w.t)}</b><br><span class="mut">${dn(H.ymd(new Date(w.s)))}, ${clock(w.s)} · ${hm((w.e-w.s)/6e4)}${w.km?" · "+w.km+" km":""}${w.kcal?" · "+n0(w.kcal)+" kcal":""}</span><br><span class="mut">${k?`<b class="hlink">Same session as ${esc(k.t)}</b> · `:""}${esc(w.src)}</span></span><span class="hhr">${w.ha?`<b>${w.ha}</b> avg bpm${w.hx?`<br>${w.hx} max`:""}`:""}</span></div>`}).join("")}${st.wo.length>n?B("morewo","Show more","sm ghost"):""}</section>`}
@@ -603,7 +636,7 @@ async function importFile(f){
 function back(){if(document.visibilityState!=="visible"){left=true;
     if(launched&&Date.now()-launched<2e4&&!pend()){setPend(true);nudge()} // iOS asked first, and the answer took longer than 3 seconds
     return}
-  if(native){if(ui.tab==="prog")softRender();nsync();return}
+  if(native){if(ui.tab==="prog")softRender();droid?liveSync():nsync();return}
   if(pend()){if(!left)return;launched=0;if(cloud()){collect();return}
     ui.tab="prog";if(!ui.pview||ui.pview==="train")ui.pview="recov";saveUI();render();pasteSheet();clip(true)}else autoSync()}
 // runs when the app opens and each time it comes back to the front: collects what a back tap or automation uploaded
@@ -622,6 +655,9 @@ document.addEventListener("click",e=>{
   else if(k==="morewo"){ui.hwo=(ui.hwo||6)+20;keepScroll()}
   else if(k==="connect"||(native&&k==="guide"))connect();else if(k==="later"){hello(false);closeSheet()}
   else if(k==="felt"){const t=today(),o=st.days[t]=st.days[t]||{},v=+x.v;delete o.ci;if(o.fe===v)delete o.fe;else o.fe=v;save();keepScroll()}
+  else if(k==="apps")sheet(`<h3>Watch and fitness apps</h3><p>Readings reach this app through Health Connect, so your watch’s own app must be sharing with it.</p>${watchHelp(true)}<button class="btn acc cbig" data-act="close">Done</button>`)
+  else if(k==="getapp"||k==="isdroid")androidSheet();else if(k==="isiphone")iphoneSheet();else if(k==="web"){picked("web");closeSheet()}
+  else if(k==="iphsync"){picked("ios");closeSheet();setup()}else if(k==="iphok"){picked("ios");closeSheet()}else if(k==="gotapk")picked("android")
   else if(k==="perms"&&droid)call("settings").catch(()=>toast("Open Health Connect from Android Settings"));
   else if(k==="perms")sheet(`<h3>Health permissions</h3><p>iOS keeps these switches, and doesn’t tell apps which ones are off.</p><ol class="cmet"><li>Open the iPhone <b>Settings</b> app.</li><li>Tap <b>Apps → Health → Data Access & Devices</b>.</li><li>Tap <b>Hypertrophy 12</b> and turn on what you want to see.</li><li>Come back here. It syncs again by itself.</li></ol><button class="btn acc cbig" data-act="close">Done</button>`)
   else if(k==="guide")setup();else if(k==="build")guide();else if(k==="ownshow"){if(++ownTaps>=5&&!cfg().own){cfg().own=true;save();help()}}else if(k==="btdone"||k==="amdone"){cfg()[k==="btdone"?"bt":"am"]=true;save();setup()}else if(k==="help")help();else if(k==="install"){if(!cfg().own){cfg().sc=SHARED;save()}}
@@ -642,7 +678,7 @@ document.addEventListener("click",e=>{
   else if(k==="offkeep"){nerr=null;st.on=false;if(cloud())H12Cloud.off();nudge();setPend(false);save();closeSheet();render();toast("Disconnected")}
   else if(k==="offdel"){nerr=null;const c=cfg();if(cloud())H12Cloud.off();nudge();st=blank();st.cfg={...c,prio:[]};setPend(false);save();closeSheet();render();toast("Health data deleted")}
 });
-document.addEventListener("click",e=>{if(native&&e.target.closest('[data-tab="prog"]'))nsync()});
+document.addEventListener("click",e=>{if(native&&e.target.closest('[data-tab="prog"]'))droid?liveSync():nsync()});
 document.addEventListener("change",e=>{const t=e.target;if(t.id==="hfile"&&t.files&&t.files[0]){importFile(t.files[0]);t.value="";return}
   const k=t.dataset&&t.dataset.hs;if(!k)return;const c=cfg();
   if(k==="wakeT"||k==="wakeR")c[k]=t.value;
@@ -676,5 +712,6 @@ window.HL={tabs:()=>seg("view",ui.pview||"recov",VIEWS),view:()=>hx(({recov:()=>
   changed:()=>nsync(),native,share:(name,text)=>call("share",{name,text},600000),restored:()=>{if(native&&hello()&&!connected())helloSheet()},_:{get st(){return st},cloud,save,cfg,connected,native,andWeb,droid,HN,hrvKind:CAP?CAP.hrv:"SDNN",readyCard,goalOf,stale,oldTag,statHTML,syncBtn,connBtn,syncing:()=>syncing,err:()=>nerr&&hx(ERR[nerr.code]||"Apple Health couldn’t be read. Tap Sync Health Data to try again."),latest,sessionTimes,keepScroll,ring,table,B,SG,hm,hs,clock,dn,wd,ago,n0,field,hx,sheet,ready,nextWorkout,importText,fatigue,advice,bedPlan,saveCheck,isTrain,t2m}};
 if(ui.tab==="prog")render();
 // opened again by the shortcut's last step
-if(native)nstart();else if(pend()){left=true;back()}else setTimeout(autoSync,1200);
+if(native){nstart();newer()}else if(pend()){left=true;back()}else setTimeout(autoSync,1200);
+firstVisit();
 })();

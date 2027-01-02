@@ -8,6 +8,7 @@ const os = process.argv[2], patchOnly = process.argv.includes("--patch-only");
 if (!["ios", "android"].includes(os)) { console.error("Use: node native-build.mjs ios   or   node native-build.mjs android"); process.exit(1); }
 const run = c => { console.log("> " + c); execSync(c, { stdio: "inherit" }); };
 const read = f => fs.readFileSync(f, "utf8"), write = (f, s) => fs.writeFileSync(f, s);
+const BUILD = Math.max(0, parseInt(process.env.BUILD_NUMBER || "0", 10) || 0);
 const APP_ID = process.env.APP_ID || JSON.parse(read("capacitor.config.json")).appId;
 function put(file, find, make, done) { // edits a generated file once, and stops with a clear message if Capacitor's template has changed
   const s = read(file); if (s.includes(done)) return;
@@ -21,8 +22,8 @@ fs.rmSync("www", { recursive: true, force: true }); fs.mkdirSync("www");
 WEB.forEach(f => fs.copyFileSync(f, "www/" + f));
 let repo = process.env.GITHUB_REPOSITORY || "";
 if (!repo) try { repo = (execSync("git remote get-url origin", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim().match(/github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?$/) || [])[1] || ""; } catch {}
-if (/^[\w.-]+\/[\w.-]+$/.test(repo)) { const [user, name] = repo.split("/"); write("www/index.html", read("www/index.html").replace("<head>", `<head>\n<script>window.H12_REPO=${JSON.stringify({ user, name })}</script>`)); }
-write("www/privacypolicy.html", `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy</title><body style="font:16px/1.5 system-ui;margin:24px;max-width:600px"><h1>Hypertrophy 12 and your health data</h1><p>This app reads steps, distance, energy, sleep, heart rate, heart rate variability, workouts, weight, body fat, breathing rate, blood oxygen and VO₂ max to show your recovery and calorie balance.</p><p>It only reads. It never writes to your health records. Readings are stored on this phone. They are not sent to the developer, other users, advertisers or any server.</p><p>Health readings are left out of backup files unless you turn that on. You can delete them in Progress → Health → Disconnect, and remove access at any time in your phone's settings.</p></body></html>`);
+if (/^[\w.-]+\/[\w.-]+$/.test(repo)) { const [user, name] = repo.split("/"); write("www/index.html", read("www/index.html").replace("<head>", `<head>\n<script>window.H12_REPO=${JSON.stringify({ user, name })};window.H12_BUILD=${BUILD}</script>`)); }
+write("www/privacypolicy.html", `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy</title><body style="font:16px/1.5 system-ui;margin:24px;max-width:600px"><h1>Hypertrophy 12 and your health data</h1>${os === "ios" ? "<p>This app reads steps, distance, energy, sleep, heart rate, heart rate variability, workouts, weight, body fat, breathing rate, blood oxygen and VO₂ max to show your recovery and calorie balance.</p>" : "<p>This app reads steps, distance, energy, sleep, heart rate, resting heart rate and heart rate variability to show your recovery and calorie balance.</p>"}<p>It only reads. It never writes to your health records. Readings are stored on this phone. They are not sent to the developer, other users, advertisers or any server.</p><p>Health readings are left out of backup files unless you turn that on. You can delete them in Progress → Health → Disconnect, and remove access at any time in your phone's settings.</p></body></html>`);
 
 /* 2. the small native plugin */
 fs.rmSync("native-plugin", { recursive: true, force: true });
@@ -30,6 +31,24 @@ fs.mkdirSync("native-plugin/ios/Sources/H12HealthSync", { recursive: true });
 fs.mkdirSync("native-plugin/android/src/main/java/app/h12/healthsync", { recursive: true });
 fs.copyFileSync("native-ios.swift", "native-plugin/ios/Sources/H12HealthSync/H12HealthSync.swift");
 fs.copyFileSync("native-android.kt", "native-plugin/android/src/main/java/app/h12/healthsync/H12HealthSyncPlugin.kt");
+// only for the automatic test on an emulator: it may write made-up readings. The app itself never can
+if (process.env.H12_TEST) {
+  const T = "native-plugin/android/src/androidTest/", P = ["STEPS", "DISTANCE", "ACTIVE_CALORIES_BURNED", "HEART_RATE", "RESTING_HEART_RATE", "HEART_RATE_VARIABILITY", "SLEEP"];
+  fs.mkdirSync(T + "java/app/h12/healthsync", { recursive: true });
+  fs.copyFileSync("native-android-test.kt", T + "java/app/h12/healthsync/HealthSyncTest.kt");
+  write(T + "AndroidManifest.xml", `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+${P.flatMap(p => ["READ_", "WRITE_"].map(x => `    <uses-permission android:name="android.permission.health.${x}${p}" />`)).join("\n")}
+    <application>
+        <activity android:name="android.app.Activity" android:exported="true">
+            <intent-filter><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent-filter>
+        </activity>
+        <activity-alias android:name="app.h12.healthsync.Why" android:targetActivity="android.app.Activity" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE" /><category android:name="android.intent.category.HEALTH_PERMISSIONS" /></intent-filter>
+        </activity-alias>
+    </application>
+</manifest>
+`);
+}
 write("native-plugin/package.json", JSON.stringify({ name: "h12-health-sync", version: "1.0.0", private: true, capacitor: { ios: { src: "ios" }, android: { src: "android" } }, peerDependencies: { "@capacitor/core": "^9.0.0" } }, null, 2));
 write("native-plugin/Package.swift", `// swift-tools-version: 5.9
 import PackageDescription
@@ -66,7 +85,7 @@ apply plugin: 'com.android.library'
 android {
     namespace = "app.h12.healthsync"
     compileSdk = 37
-    defaultConfig { minSdk 26 }
+    defaultConfig { minSdk 26; testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner" }
     lint { abortOnError = false }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
@@ -89,6 +108,9 @@ dependencies {
     implementation 'androidx.health.connect:connect-client:1.1.0'
     implementation 'androidx.work:work-runtime-ktx:2.10.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.work:work-testing:2.10.1'
 }
 `);
 
@@ -147,9 +169,9 @@ if (os === "ios") {
 
 /* 4b. Android settings */
 if (os === "android") {
-  const R = "android/app/src/main/", M = R + "AndroidManifest.xml", keep = ["STEPS", "DISTANCE", "ACTIVE_CALORIES_BURNED", "TOTAL_CALORIES_BURNED", "BASAL_METABOLIC_RATE", "SLEEP", "RESTING_HEART_RATE", "HEART_RATE_VARIABILITY", "RESPIRATORY_RATE", "OXYGEN_SATURATION", "VO2_MAX", "WEIGHT", "BODY_FAT"];
+  const R = "android/app/src/main/", M = R + "AndroidManifest.xml", keep = ["STEPS", "DISTANCE", "ACTIVE_CALORIES_BURNED", "TOTAL_CALORIES_BURNED", "BASAL_METABOLIC_RATE", "SLEEP", "RESTING_HEART_RATE", "HEART_RATE_VARIABILITY", "HEART_RATE"];
   // the general plugin asks for everything it could ever use; this app only reads the list above and never writes
-  const all = [...keep, "HEART_RATE", "BLOOD_PRESSURE", "BLOOD_GLUCOSE", "BODY_TEMPERATURE", "HEIGHT", "FLOORS_CLIMBED", "BASAL_BODY_TEMPERATURE", "MINDFULNESS", "HYDRATION", "NUTRITION"];
+  const all = [...keep, "RESPIRATORY_RATE", "OXYGEN_SATURATION", "VO2_MAX", "WEIGHT", "BODY_FAT", "EXERCISE", "BLOOD_PRESSURE", "BLOOD_GLUCOSE", "BODY_TEMPERATURE", "HEIGHT", "FLOORS_CLIMBED", "BASAL_BODY_TEMPERATURE", "MINDFULNESS", "HYDRATION", "NUTRITION"];
   const drop = [...all.map(p => "WRITE_" + p), ...all.filter(p => !keep.includes(p)).map(p => "READ_" + p)];
   put(M, '<manifest xmlns:android="http://schemas.android.com/apk/res/android">', `<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.CAMERA" />
@@ -157,6 +179,10 @@ if (os === "android") {
 ${drop.map(p => `    <uses-permission android:name="android.permission.health.${p}" tools:node="remove" />`).join("\n")}
 `, "xmlns:tools");
   put(M, 'android:allowBackup="true"', 'android:allowBackup="false"', 'android:allowBackup="false"'); // keeps health data out of Google's cloud backup
+  if (BUILD) { const G = "android/app/build.gradle", s = read(G), n = s.replace(/versionCode \d+/, "versionCode " + BUILD).replace(/versionName "[^"]*"/, `versionName "1.${BUILD}"`); if (n === s && !s.includes("versionCode " + BUILD)) throw new Error("build.gradle has changed, so the version number couldn't be set."); write(G, n); }
+  // the strips behind the phone's own status and button bars match the app
+  const Y = R + "res/values/styles.xml", y = read(Y), z = y.replace(/(<style name="AppTheme\.NoActionBar"[^>]*>)/, '$1\n        <item name="android:windowBackground">@color/ic_launcher_background</item>');
+  if (!y.includes("@color/ic_launcher_background")) { if (z === y) throw new Error("styles.xml has changed, so the dark background couldn't be set."); write(Y, z); }
   fs.mkdirSync(R + "res/drawable-nodpi", { recursive: true });
   fs.copyFileSync("icon-maskable-512.png", R + "res/drawable-nodpi/h12_icon.png");
   for (const f of ["ic_launcher", "ic_launcher_round"]) write(R + `res/mipmap-anydpi-v26/${f}.xml`, `<?xml version="1.0" encoding="utf-8"?>
