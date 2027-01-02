@@ -436,7 +436,9 @@ const stale=(k,d)=>d<shift(today(),k==="kg"||k==="bf"?-14:-3),oldTag='<em class=
 // a past day's resting energy far below normal means the watch was worn for only part of it
 const partDay=l=>{const b=window.HR&&Energy.bmr(HR._.profile(l.d));return !!b&&l.d<today()&&l.v<.8*b};
 const val=(k,v)=>METRICS[k].d?v.toFixed(METRICS[k].d===2?1:METRICS[k].d):n0(v);
-function sessionTimes(){const o=[];for(let n=1;n<=WEEKS.length;n++)DAYS.forEach(d=>{const s=W(n).s[d.id];if(s&&s.start&&s.fin&&s.fin-s.start<216e5)o.push({s:s.start,e:s.fin,t:`${d.name}, week ${n}`})});return o}
+function sessionTimes(){const o=[];for(let n=1;n<=WEEKS.length;n++)DAYS.forEach(d=>{const s=W(n).s[d.id];if(s&&s.start&&s.fin&&s.fin-s.start<216e5)o.push({s:s.start,e:s.fin,t:`${d.name}, week ${n}`})});
+  // workouts from before a program reset still count towards the energy burned on their day
+  (D("past").l||[]).forEach(r=>{for(const k in r.w)DAYS.forEach(d=>{const s=r.w[k].s[d.id];if(s&&s.start&&s.fin&&s.fin-s.start<216e5)o.push({s:s.start,e:s.fin,t:`${d.name}, earlier program`})})});return o}
 const linked=(w,ss)=>ss.find(x=>Math.min(x.e,w.e)-Math.max(x.s,w.s)>.4*Math.min(x.e-x.s||6e4,w.e-w.s));
 const freeWeights=()=>{const e=D("body").e;return Object.keys(st.days).filter(d=>st.days[d].kg!=null&&e[d]==null&&d<=today())};
 function connCard(){

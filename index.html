@@ -606,7 +606,7 @@ function mondayOf(d){const x=new Date(d);const k=(x.getDay()+6)%7;x.setDate(x.ge
 
 /* ================= STATE & STORAGE ================= */
 const LS="h8-v1", LSUI="h8-ui", LST="h8-timer";
-const BASEKEYS=["meta","body","foods","old8","xnotes","cook",...WEEKS.map(w=>"w"+w.n)];
+const BASEKEYS=["meta","body","foods","old8","past","xnotes","cook",...WEEKS.map(w=>"w"+w.n)];
 function monthKeys(){const out=[],d=new Date(2026,11,1),end=new Date();end.setDate(1);let g=0;while(d<=end&&g++<36){out.push("f"+d.getFullYear()+"-"+pad(d.getMonth()+1));d.setMonth(d.getMonth()+1)}return out}
 let KEYS=[...BASEKEYS,...monthKeys()];
 let docs={};
@@ -680,6 +680,19 @@ function migrate(){
   if(used){docs.old8={t:0,start:m.start,swaps:m.swaps||{},w};touch("old8");m.start=mondayOf(new Date())}
   m.swaps={};m.prog="h12";touch("meta");ui.week=0;ui.day="";saveLocal();
 }
+// Start again at week 1 from today. The finished or part-done run is set aside under "past" (kept in backups, and for Undo).
+// Food, weigh-ins, targets, health readings, exercise notes, the weekly schedule and exercise swaps stay.
+const runs=()=>{const p=D("past");if(!Array.isArray(p.l))p.l=[];return p.l};
+const logged=()=>{let c=0;for(let k=1;k<=NW;k++)Object.values(W(k).s).forEach(x=>{if(x&&(x.fin||x.note||Object.values(x.sets||{}).some(l=>Array.isArray(l)&&l.some(y=>y&&(y.d||y.w||y.r)))))c++});return c};
+const firstWeek=()=>{timer=null;saveTimer();tick();ui.week=curWeek();ui.day="";ui.tab="train";pickOpen();saveUI()};
+function resetProgram(){
+  pinAll();const m=D("meta"),w={};for(let k=1;k<=NW;k++)if(Object.keys(W(k).s).length)w["w"+k]=W(k);
+  runs().push({start:m.start,end:today(),swaps:JSON.parse(JSON.stringify(m.swaps||{})),w});while(runs().length>6)runs().shift();touch("past");
+  for(let k=1;k<=NW;k++){docs["w"+k]={t:0,s:{}};touch("w"+k)}
+  Object.values(m.swaps||{}).forEach(x=>{x.from=1});m.start=today();touch("meta");firstWeek()}
+function undoReset(){
+  const r=runs().pop();if(!r)return;touch("past");for(let k=1;k<=NW;k++){docs["w"+k]=r.w["w"+k]||{t:0,s:{}};touch("w"+k)}
+  const m=D("meta");m.start=r.start;m.swaps=r.swaps||{};touch("meta");firstWeek()}
 function curWeek(){const m=D("meta");const d=Math.floor((parseD(today())-parseD(m.start||mondayOf(new Date())))/864e5);return Math.min(NW,Math.max(1,Math.floor(d/7)+1))}
 function exName(n,day,ex){const s=W(n).s[day];if(s&&s.swap&&s.swap[ex.id])return s.swap[ex.id];if(s&&s.nm&&s.nm[ex.id])return s.nm[ex.id];const p=D("meta").swaps[ex.id];if(p&&n>=p.from)return p.name;return ex.name}
 function plannedSets(n,ex){
@@ -938,7 +951,8 @@ function renderPlan(){
    <p class="mut" style="font-size:12.5px">An original routine, not a reproduction of a paid program. Default weak points: delts and arms.</p></div>`;
   h+=`<h3 class="blockh">Settings</h3><div class="card"><label class="field" style="margin-top:0"><span>Week 1 started on</span><input type="date" id="start" value="${esc(m.start)}"></label>
    <label class="field"><span>Barbell weight for the plate calculator</span><select id="barW">${[20,15,10].map(b=>`<option value="${b}" ${+m.bar===b?"selected":""}>${b} kg</option>`).join("")}</select></label>
-   <button class="btn" data-act="resetswaps" ${Object.keys(m.swaps).length?"":"disabled"}>Undo all permanent swaps (${Object.keys(m.swaps).length})</button></div>`;
+   <button class="btn" data-act="resetswaps" ${Object.keys(m.swaps).length?"":"disabled"}>Undo all permanent swaps (${Object.keys(m.swaps).length})</button></div>
+  <h3 class="blockh">Start again</h3><div class="card"><p class="mut" style="margin:0 0 10px;font-size:13.5px">Goes back to week 1 with empty workouts. Week 1 starts on the day you reset, in Train and in Body.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="resetprog">Reset program to week 1</button>${runs().length?`<button class="btn ghost" data-act="undoprog">Undo last reset</button>`:""}</div></div>`;
   $main.innerHTML=h;
 }
 
@@ -1098,6 +1112,14 @@ document.addEventListener("click",e=>{
   if(act==="bwsave"){const v=num($("#bwIn").value),dt=$("#bwDate").value||today();if(v==null||v<20||v>400){toast("Enter your weight in kg");return}D("body").e[dt]=r1(v);touch("body");render();toast("Saved "+fmtKg(r1(v))+" kg for "+fmtD(dt));return}
   if(act==="bwdel"){delete D("body").e[a.dataset.d];touch("body");render();return}
   if(act==="resetswaps"){pinAll();D("meta").swaps={};touch("meta");render();toast("Original exercises restored");return}
+  if(act==="resetprog"){const c=logged();sheet(`<h3>Reset to week 1?</h3><p>Week 1 will start today, <b>${parseD(today()).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})}</b>.</p>
+    <div class="fsec">Starts fresh</div><p>${c?`${c} logged workout${c===1?"":"s"}, `:"Workouts, "}your training week, personal bests, load suggestions and Body’s weekly averages.</p>
+    <div class="fsec">Stays the same</div><p>Every weigh-in, food, calorie target, health reading, exercise note, swap and training day.</p>
+    <p class="mut" style="font-size:13px">Your old workouts are set aside, not deleted. You can bring them back with Undo last reset in Program.</p>
+    <button class="btn acc" style="width:100%;min-height:48px" data-act="resetproggo">Reset to week 1</button><button class="btn" style="width:100%;min-height:48px;margin-top:8px" data-act="backup">Download a backup first</button>`);return}
+  if(act==="resetproggo"){resetProgram();closeSheet();render();scrollTo(0,0);toast("Week 1 starts today");return}
+  if(act==="undoprog"){const r=runs()[runs().length-1],c=logged();if(!r)return;sheet(`<h3>Undo the reset?</h3><p>This brings back the program that started on <b>${fmtD(r.start)}</b>, with its workouts and dates.</p>${c?`<p class="verdict">You’ve logged ${c} workout${c===1?"":"s"} since the reset. Undoing removes ${c===1?"it":"them"}.</p>`:""}<button class="btn acc" style="width:100%;min-height:48px" data-act="undoproggo">Bring it back</button>`);return}
+  if(act==="undoproggo"){undoReset();closeSheet();render();scrollTo(0,0);toast("Your earlier program is back");return}
   if(act==="csv"||act==="backup")return exportFile(act);
 });
 // blank stays blank (never 0); anything else snaps to a half step from 0 to 5, where 5 means "5 or more"
@@ -1122,7 +1144,7 @@ document.addEventListener("change",e=>{
     sheet(`<h3>Restore backup?</h3><p>This replaces everything logged in the app with the backup from ${esc(j.saved?new Date(j.saved).toLocaleString():"that file")}.</p><button class="btn acc" style="width:100%;min-height:48px" data-act="restorego">Replace with backup</button>`);restoreData=j.docs;restoreHealth=j.health}).catch(()=>toast("Couldn't read that file"))}
 });
 let restoreData=null,restoreHealth=null;
-document.addEventListener("click",e=>{const a=e.target.closest('[data-act="restorego"]');if(!a||!restoreData)return;for(let n=1;n<=NW;n++){docs["w"+n]={t:0,s:{}};touch("w"+n)}Object.keys(restoreData).forEach(k=>{if(/^(meta|body|foods|old8|xnotes|cook|w([1-9]|1[0-2])|f\d{4}-\d{2})$/.test(k)&&restoreData[k]&&typeof restoreData[k]==="object"){docs[k]=restoreData[k];if(!KEYS.includes(k))KEYS.push(k);touch(k)}});restoreData=null;if(restoreHealth&&window.HL)HL.restore(restoreHealth);restoreHealth=null;migrate();ensureStart();pickOpen();closeSheet();render();toast("Backup restored");if(window.HL&&HL.restored)HL.restored()});
+document.addEventListener("click",e=>{const a=e.target.closest('[data-act="restorego"]');if(!a||!restoreData)return;for(let n=1;n<=NW;n++){docs["w"+n]={t:0,s:{}};touch("w"+n)}if(runs().length){docs.past={t:0,l:[]};touch("past")}Object.keys(restoreData).forEach(k=>{if(/^(meta|body|foods|old8|past|xnotes|cook|w([1-9]|1[0-2])|f\d{4}-\d{2})$/.test(k)&&restoreData[k]&&typeof restoreData[k]==="object"){docs[k]=restoreData[k];if(!KEYS.includes(k))KEYS.push(k);touch(k)}});restoreData=null;if(restoreHealth&&window.HL)HL.restore(restoreHealth);restoreHealth=null;migrate();ensureStart();pickOpen();closeSheet();render();toast("Backup restored");if(window.HL&&HL.restored)HL.restored()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet").classList.contains("on"))closeSheet();if(e.key==="Enter"&&e.target.id==="swCustom"){e.preventDefault();$('[data-act="swapcustom"]').click()}if(e.key==="Enter"&&e.target.id==="bwIn"){e.preventDefault();$('[data-act="bwsave"]').click()}});
 
 async function exportFile(kind){
